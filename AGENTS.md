@@ -66,6 +66,8 @@ Policy: [discussion #972](https://github.com/pangeo-data/climpred/discussions/97
 [PR checklist](https://climpred.readthedocs.io/en/latest/contributing.html#ai-contributions):
 
 - Issue with a real use case exists and a maintainer agreed. No bug-hunting for its own sake.
+  Link it with a closing keyword (`Closes #123`) in the PR description: the
+  `require-linked-issue.yml` workflow closes PRs by non-maintainers without one.
 - Simple rather than easy: fewer lines, more xarray, less numpy; avoid `try`/`except`.
 - Your user reviewed and understands each code block.
 - PR starts with a short gist your user wrote, then the (edited) initial prompt.
@@ -96,6 +98,12 @@ by event:
   first and then re-run the workflow (or push again).
 - Coverage is measured and uploaded by the Python 3.14 `maximum-test-conda`
   entry only.
+- `require-linked-issue.yml` labels `needs-issue`, comments on and closes pull
+  requests by authors without write access (bots excepted) that link no issue
+  via a closing keyword (`Closes #123`) in the description. Editing the
+  description to link one reopens them; a maintainer reopening one adds
+  `issue-check-override` and exempts it for good. A manual `workflow_dispatch`
+  run checks all open pull requests.
 - `[skip-ci]` in a commit message skips the test jobs; `[test-upstream]` opts a
   pull request into `upstream-dev.yml`; the `run-benchmark` label opts it into
   `benchmarks.yml`.

@@ -1,0 +1,85 @@
+name: Require linked issue
+
+# Pull requests from authors without write access (bots excepted) must link an
+# issue with a closing keyword (``Closes #123``) in the description, see
+# AGENTS.md and https://github.com/pangeo-data/climpred/discussions/972.
+# Otherwise they are labelled ``needs-issue``, commented on and closed. Editing
+# the description to link an issue reopens them. A maintainer reopening a pull
+# request labels it ``issue-check-override``, which exempts it for good.
+# ``workflow_dispatch`` checks all open pull requests.
+#
+# No code from the pull request is checked out or run, so ``pull_request_target``
+# is safe here.
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  require-linked-issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const has = (pr, name) => pr.labels.some((l) => l.name === name);
+            const setState = (pr, state) =>
+              github.rest.pulls.update({ owner, repo, pull_number: pr.number, state });
+            const label = (pr, name) =>
+              github.rest.issues.addLabels({ owner, repo, issue_number: pr.number, labels: [name] });
+
+            async function check(pr) {
+              if (pr.user.type === "Bot" || has(pr, "issue-check-override")) return;
+              const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                owner, repo, username: pr.user.login,
+              });
+              if (["admin", "write"].includes(data.permission)) return;
+
+              const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
+              const linked = /\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?\s+#\d+\b/i.test(body);
+              const flagged = has(pr, "needs-issue");
+
+              if (linked && flagged) {
+                await setState(pr, "open");
+                await github.rest.issues.removeLabel({
+                  owner, repo, issue_number: pr.number, name: "needs-issue",
+                });
+              } else if (!linked && pr.state === "open") {
+                if (!flagged) {
+                  await label(pr, "needs-issue");
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number: pr.number,
+                    body: [
+                      `Thanks @${pr.user.login}! Every pull request to climpred must link an issue`,
+                      "that explains which use case of yours needs this change",
+                      `([rules](https://github.com/${owner}/${repo}/blob/main/AGENTS.md#rules-for-ai-coding-agents-contributing-upstream)).`,
+                      "Please open an issue (or find one), then add `Closes #<issue number>`",
+                      "to this description: the pull request reopens automatically.",
+                    ].join(" "),
+                  });
+                }
+                await setState(pr, "closed");
+              }
+            }
+
+            if (context.eventName === "workflow_dispatch") {
+              const prs = await github.paginate(github.rest.pulls.list, {
+                owner, repo, state: "open", per_page: 100,
+              });
+              for (const pr of prs) await check(pr).catch((e) => core.warning(`#${pr.number}: ${e}`));
+              return;
+            }
+
+            const { action, sender, pull_request: pr } = context.payload;
+            if (action === "reopened" && sender.login !== pr.user.login) {
+              await label(pr, "issue-check-override");  // a maintainer reopened it
+            } else if (action !== "edited" || has(pr, "needs-issue")) {
+              await check(pr);
+            }

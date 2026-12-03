@@ -39,7 +39,8 @@ Pull requests that skip this may be closed without review. Pull requests from
 contributors without write access that link no issue (through a closing keyword
 such as ``Closes #123`` or the "Development" sidebar) are labelled
 ``needs-issue`` and closed automatically. Editing the description to link an
-issue reopens them.
+issue reopens them; a link in the sidebar alone is only picked up later by a
+maintainer.
 
 .. _submitfeedback:
 

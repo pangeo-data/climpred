@@ -99,10 +99,11 @@ by event:
 - Coverage is measured and uploaded by the Python 3.14 `maximum-test-conda`
   entry only.
 - `require-linked-issue.yml` labels `needs-issue`, comments on and closes pull
-  requests by non-maintainers (no write access, not a bot) that link no issue
+  requests by authors without write access (bots excepted) that link no issue
   via a closing keyword or the "Development" sidebar. Editing the description to
-  link one reopens them; a maintainer reopening one overrides the check. A manual
-  `workflow_dispatch` run applies the check to all open pull requests.
+  link one reopens them; a maintainer reopening one adds `issue-check-override`
+  and exempts it for good. A manual `workflow_dispatch` run checks all open pull
+  requests and the closed `needs-issue` ones (picking up sidebar links).
 - `[skip-ci]` in a commit message skips the test jobs; `[test-upstream]` opts a
   pull request into `upstream-dev.yml`; the `run-benchmark` label opts it into
   `benchmarks.yml`.

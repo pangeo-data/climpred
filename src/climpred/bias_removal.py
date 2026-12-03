@@ -12,6 +12,8 @@ from .utils import (
     convert_cftime_to_datetime_coords,
     convert_time_index,
     get_lead_cftime_shift_args,
+    groupby_seasonality,
+    seasonality_labels,
     shift_cftime_singular,
 )
 
@@ -86,11 +88,10 @@ def _mean_bias_removal_func(hind, bias, dim, how):
             # convert to datetime for weekofyear operations
             hind = convert_cftime_to_datetime_coords(hind, dim)
             bias = convert_cftime_to_datetime_coords(bias, dim)
-        hind_groupby = f"{dim}.{seasonality}"
 
         bias_removed_hind = how_operator(
-            hind.groupby(hind_groupby),
-            bias.groupby(hind_groupby).mean(),
+            hind.pipe(groupby_seasonality, dim),
+            bias.pipe(groupby_seasonality, dim).mean(),
         )
     bias_removed_hind.attrs = hind.attrs
     # convert back to CFTimeIndex if needed
@@ -120,24 +121,22 @@ def _multiplicative_std_correction(hind, spread, dim, obs=None):
         obs = convert_cftime_to_datetime_coords(obs, "time")
 
     assert obs is not None
-    init_groupby = f"init.{seasonality}"
-    obs_groupby = f"time.{seasonality}"
 
     with xr.set_options(keep_attrs=True):
-        model_mean_spread = spread.groupby(init_groupby).mean()
-        model_member_mean = hind.mean("member").groupby(init_groupby).mean()
+        model_mean_spread = spread.pipe(groupby_seasonality, "init").mean()
+        model_member_mean = hind.mean("member").pipe(groupby_seasonality, "init").mean()
         # assume that no trend here
-        obs_spread = obs.groupby(obs_groupby).std()
+        obs_spread = obs.pipe(groupby_seasonality, "time").std()
 
         # z distr
-        init_z = (hind.groupby(init_groupby) - model_member_mean).groupby(
-            init_groupby
+        init_z = (hind.pipe(groupby_seasonality, "init") - model_member_mean).pipe(
+            groupby_seasonality, "init"
         ) / model_mean_spread
 
         # scale with obs_spread and model mean
-        init_std_corrected = (init_z.groupby(init_groupby) * obs_spread).groupby(
-            init_groupby
-        ) + model_member_mean
+        init_std_corrected = (
+            init_z.pipe(groupby_seasonality, "init") * obs_spread
+        ).pipe(groupby_seasonality, "init") + model_member_mean
 
     init_std_corrected.attrs = hind.attrs
     # convert back to CFTimeIndex if needed
@@ -181,26 +180,28 @@ def _std_multiplicative_bias_removal_func_cv(hind, spread, dim, obs, cv="LOO"):
         hind_drop_init = hind.drop_sel(init=init).init
 
         with xr.set_options(keep_attrs=True):
-            init_groupby = f"init.{seasonality}"
-            time_groupby = f"time.{seasonality}"
 
             model_mean_spread = (
-                spread.sel(init=hind_drop_init).groupby(init_groupby).mean()
+                spread.sel(init=hind_drop_init).pipe(groupby_seasonality, "init").mean()
             )
             model_member_mean = (
-                hind.drop_sel(init=init).mean("member").groupby(init_groupby).mean()
+                hind.drop_sel(init=init)
+                .mean("member")
+                .pipe(groupby_seasonality, "init")
+                .mean()
             )
             # assume that no trend here
-            obs_spread = obs.groupby(time_groupby).std()
+            obs_spread = obs.pipe(groupby_seasonality, "time").std()
 
             # z distr
             init_z = (
-                hind.sel(init=[init]).groupby(init_groupby) - model_member_mean
-            ).groupby(init_groupby) / model_mean_spread
+                hind.sel(init=[init]).pipe(groupby_seasonality, "init")
+                - model_member_mean
+            ).pipe(groupby_seasonality, "init") / model_mean_spread
             # scale with obs_spread and model mean
-            init_std_corrected = (init_z.groupby(init_groupby) * obs_spread).groupby(
-                init_groupby
-            ) + model_member_mean
+            init_std_corrected = (
+                init_z.pipe(groupby_seasonality, "init") * obs_spread
+            ).pipe(groupby_seasonality, "init") + model_member_mean
 
         bias_removed_hind.append(init_std_corrected)
 
@@ -250,15 +251,14 @@ def _mean_bias_removal_func_cv(hind, bias, dim, how, cv="LOO"):
         for init in hind.init.data:
             hind_drop_init = hind.drop_sel(init=init).init
             with xr.set_options(keep_attrs=True):
-                init_groupby = f"init.{seasonality}"
                 init_bias_removed = how_operator(
-                    hind.sel(init=[init]).groupby(init_groupby),
+                    hind.sel(init=[init]).pipe(groupby_seasonality, "init"),
                     bias.sel(
                         init=hind_drop_init.to_index().intersection(
                             bias.init.to_index()
                         )
                     )
-                    .groupby(init_groupby)
+                    .pipe(groupby_seasonality, "init")
                     .mean(),
                 )
                 if seasonality in init_bias_removed.coords:
@@ -515,7 +515,7 @@ def bias_correction(
 
         data_to_be_corrected_ori = data_to_be_corrected.copy()
 
-        for label, group in forecast.groupby(f"{dim}.{seasonality}"):
+        for label, group in groupby_seasonality(forecast, dim):
             reference = observations.sel({dim: group[dim]})
             model = forecast.sel({dim: group[dim]})
             if train_test_split in ["unfair", "unfair-cv"]:
@@ -523,7 +523,7 @@ def bias_correction(
                 data_to_be_corrected = forecast.sel({dim: group[dim]})
             else:
                 group_dim_data_to_be_corrected = (
-                    getattr(data_to_be_corrected_ori[dim].dt, seasonality) == label
+                    seasonality_labels(data_to_be_corrected_ori, dim) == label
                 )
                 data_to_be_corrected = data_to_be_corrected_ori.sel(
                     {dim: group_dim_data_to_be_corrected}

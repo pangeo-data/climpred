@@ -30,6 +30,8 @@ from .utils import (
     get_comparison_class,
     get_lead_cftime_shift_args,
     get_metric_class,
+    groupby_seasonality,
+    seasonality_labels,
     shift_cftime_index,
 )
 
@@ -102,7 +104,7 @@ def climatology(
         verif = convert_cftime_to_datetime_coords(verif, "time")
         init_lead["time"] = init_lead["time"].to_index().to_datetimeindex()
         init_lead = init_lead["time"]
-    climatology_day = verif.groupby(f"time.{seasonality_str}").mean()
+    climatology_day = groupby_seasonality(verif, "time").mean()
     with (
         warnings.catch_warnings()
     ):  # ignore numpy warning https://stackoverflow.com/questions/40659212/futurewarning-elementwise-comparison-failed-returning-scalar-but-in-the-futur#46721064 # noqa: E501
@@ -118,7 +120,7 @@ def climatology(
             .sel(
                 {
                     seasonality_str: _maybe_seasons_to_int(
-                        getattr(verif_hind_union.time.dt, seasonality_str)
+                        seasonality_labels(verif_hind_union, "time")
                     )
                 },
                 method="nearest",  # nearest may be a bit incorrect but doesnt error
@@ -266,13 +268,13 @@ def compute_climatology(
 
     if kind == "perfect":
         forecast, verif = comparison.function(initialized, metric=metric)
-        climatology_day = verif.groupby(f"init.{seasonality_str}").mean()
+        climatology_day = groupby_seasonality(verif, "init").mean()
     else:
         forecast, verif = comparison.function(initialized, verif, metric=metric)
-        climatology_day = verif.groupby(f"time.{seasonality_str}").mean()
+        climatology_day = groupby_seasonality(verif, "time").mean()
 
     climatology_day_forecast = climatology_day.sel(
-        {seasonality_str: getattr(forecast.init.dt, seasonality_str)}, method="nearest"
+        {seasonality_str: seasonality_labels(forecast, "init")}, method="nearest"
     ).drop_vars(seasonality_str)
 
     if kind == "hindcast":

@@ -32,6 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
+- ``set_options(seasonality="weekofyear")`` works again with ``xarray`` 2026.12, which removed ``.dt.weekofyear``. Bias removal and the ``climatology`` reference now group by ``.dt.isocalendar().week`` through the new ``climpred.utils.groupby_seasonality``. (:issue:`981`) `Aaron Spring`_
 - :py:meth:`.PerfectModelEnsemble.generate_uninitialized` and ``bootstrap`` raise a clear ``ValueError`` when monthly leads meet a ``control`` that is not on the first of the month. (:issue:`858`, :pr:`973`) `Roman Claudiu`_
 - Added an AI-assisted contributions PR checklist to the contribution guide, ``AGENTS.md``, the PR template and the Code of Conduct (`discussion #972 <https://github.com/pangeo-data/climpred/discussions/972>`_). `Aaron Spring`_
 - Preserve singleton spatial dimensions and coordinates when computing the predictability horizon of a Dataset, matching the DataArray path. (:pr:`948`) `Anish Pentyala`_

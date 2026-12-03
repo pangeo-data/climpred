@@ -24,7 +24,8 @@ AI coding agents are welcome, but review time is limited
 (`discussion #972 <https://github.com/pangeo-data/climpred/discussions/972>`__). Every pull request must tick this checklist:
 
 * An issue explains why this matters for how you use ``climpred``, and a
-  maintainer agreed. "An AI found a bug" is not a use case.
+  maintainer agreed. "An AI found a bug" is not a use case. Link it with
+  ``Closes #<issue number>`` in the description.
 * Simple rather than easy: fewer lines, more xarray, less numpy; avoid
   ``try``/``except``.
 * You reviewed and understand each code block. You are the first human reviewer.
@@ -34,7 +35,11 @@ AI coding agents are welcome, but review time is limited
   limited.
 * Only one or a few open pull requests at a time.
 
-Pull requests that skip this may be closed without review.
+Pull requests that skip this may be closed without review. Pull requests from
+contributors without write access that link no issue (through a closing keyword
+such as ``Closes #123`` or the "Development" sidebar) are labelled
+``needs-issue`` and closed automatically. Editing the description to link an
+issue reopens them.
 
 .. _submitfeedback:
 

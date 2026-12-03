@@ -4,6 +4,8 @@
 
 Closes #(issue)
 
+<!-- Required: replace (issue) with the number of the issue that explains your use case. Pull requests without a linked issue are closed automatically. -->
+
 ## Prompt (if AI-assisted)
 
 <!-- Your initial prompt, edited for readability. -->

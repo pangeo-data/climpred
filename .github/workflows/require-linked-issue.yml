@@ -1,0 +1,137 @@
+name: Require linked issue
+
+# Every pull request must link an issue that explains the use case it serves
+# (see "Rules for AI Coding Agents Contributing Upstream" in AGENTS.md and
+# https://github.com/pangeo-data/climpred/discussions/972).
+#
+# Pull requests by maintainers (owner, members, collaborators) and bots are exempt.
+# Any other pull request without a linked issue is labelled ``needs-issue``,
+# commented on and closed. An issue counts as linked through a closing keyword
+# (``Closes #123``, ``Fixes #123``, ...) in the description or the "Development"
+# sidebar. Once the author edits the description to link one, the pull request
+# is reopened and the label removed (a sidebar link alone triggers no event).
+#
+# A maintainer who reopens a closed pull request overrides the check for good.
+# Edits only matter for flagged pull requests, so that linking an issue reopens them.
+# ``workflow_dispatch`` applies the check to all open pull requests.
+#
+# ``pull_request_target`` runs with write permissions in the context of the base
+# branch. This workflow never checks out or runs code from the pull request: it
+# only reads the description through the API.
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  require-linked-issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3  # v9.0.0
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const LABEL = "needs-issue";
+            const MAINTAINERS = ["OWNER", "MEMBER", "COLLABORATOR"];
+            const POLICY = `https://github.com/${owner}/${repo}/blob/main/AGENTS.md#rules-for-ai-coding-agents-contributing-upstream`;
+
+            // Issues linked via the "Development" sidebar or a closing keyword
+            // (``Closes #123``, ``Fixes #123``, ...) in the description.
+            async function hasLinkedIssue(pr) {
+              const result = await github.graphql(
+                `query($owner: String!, $repo: String!, $number: Int!) {
+                  repository(owner: $owner, name: $repo) {
+                    pullRequest(number: $number) {
+                      closingIssuesReferences(first: 1) { totalCount }
+                    }
+                  }
+                }`,
+                { owner, repo, number: pr.number },
+              );
+              return result.repository.pullRequest.closingIssuesReferences.totalCount > 0;
+            }
+
+            async function check(pr) {
+              const login = pr.user.login;
+              if (pr.user.type === "Bot" || MAINTAINERS.includes(pr.author_association)) {
+                core.info(`#${pr.number}: @${login} is a maintainer or bot, skipping.`);
+                return;
+              }
+              const flagged = pr.labels.some((l) => l.name === LABEL);
+              const issue_number = pr.number;
+
+              if (await hasLinkedIssue(pr)) {
+                core.info(`#${pr.number}: links an issue.`);
+                if (!flagged) return;
+                await github.rest.issues.removeLabel({ owner, repo, issue_number, name: LABEL });
+                if (pr.state === "closed" && !pr.merged_at) {
+                  await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: "open" });
+                  await github.rest.issues.createComment({
+                    owner, repo, issue_number,
+                    body: `Thanks @${login}, this pull request now links an issue and has been reopened.`,
+                  });
+                }
+                return;
+              }
+
+              if (pr.state === "closed") return;
+              core.info(`#${pr.number}: no linked issue, closing.`);
+              if (flagged) {
+                // reopened by its author without linking an issue: comment once only
+                await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: "closed" });
+                return;
+              }
+              await github.rest.issues.addLabels({ owner, repo, issue_number, labels: [LABEL] });
+              await github.rest.issues.createComment({
+                owner, repo, issue_number,
+                body: [
+                  `Thanks for your contribution, @${login}!`,
+                  "",
+                  "Every pull request to climpred must link an issue that explains **why** it is needed:",
+                  "which application or use case of yours is not possible without this addition or fix.",
+                  'Review time is limited, and "an AI found a bug" is not a use case.',
+                  `See the [rules for contributions](${POLICY}) and`,
+                  `[discussion #972](https://github.com/${owner}/${repo}/discussions/972).`,
+                  "",
+                  "This pull request does not link an issue, so it has been closed. To reopen it:",
+                  "",
+                  `1. [Open an issue](https://github.com/${owner}/${repo}/issues/new/choose) describing your use case`,
+                  "   (or find an existing one) and wait for a maintainer to agree.",
+                  "2. Edit the description of this pull request to include `Closes #<issue number>`.",
+                  "",
+                  "The pull request is then reopened automatically.",
+                ].join("\n"),
+              });
+              await github.rest.pulls.update({ owner, repo, pull_number: pr.number, state: "closed" });
+            }
+
+            if (context.eventName === "workflow_dispatch") {
+              const prs = await github.paginate(github.rest.pulls.list, {
+                owner, repo, state: "open", per_page: 100,
+              });
+              for (const pr of prs) await check(pr);
+              return;
+            }
+
+            const pr = context.payload.pull_request;
+            const { action, sender } = context.payload;
+            const flagged = pr.labels.some((l) => l.name === LABEL);
+            if (action === "reopened" && sender.login !== pr.user.login) {
+              // A maintainer reopened it: they override the check for good.
+              core.info(`#${pr.number} was reopened by @${sender.login}, skipping.`);
+              if (flagged) {
+                await github.rest.issues.removeLabel({ owner, repo, issue_number: pr.number, name: LABEL });
+              }
+              return;
+            }
+            if (action === "edited" && !flagged) return;  // edits only matter to reopen
+            await check(pr);

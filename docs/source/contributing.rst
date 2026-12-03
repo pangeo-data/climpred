@@ -36,11 +36,9 @@ AI coding agents are welcome, but review time is limited
 * Only one or a few open pull requests at a time.
 
 Pull requests that skip this may be closed without review. Pull requests from
-contributors without write access that link no issue (through a closing keyword
-such as ``Closes #123`` or the "Development" sidebar) are labelled
-``needs-issue`` and closed automatically. Editing the description to link an
-issue reopens them; a link in the sidebar alone is only picked up later by a
-maintainer.
+contributors without write access that link no issue with a closing keyword
+such as ``Closes #123`` in the description are labelled ``needs-issue`` and
+closed automatically. Editing the description to link an issue reopens them.
 
 .. _submitfeedback:
 

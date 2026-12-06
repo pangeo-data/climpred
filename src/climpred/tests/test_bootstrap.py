@@ -19,6 +19,7 @@ from climpred.bootstrap import (
 )
 from climpred.constants import CONCAT_KWARGS
 from climpred.exceptions import KeywordError
+from climpred.metrics import Metric
 from climpred.utils import _transpose_and_rechunk_to
 
 ITERATIONS = 2
@@ -134,6 +135,25 @@ def test_bootstrap_PM_keep_lead_attrs(perfectModelEnsemble_initialized_control):
     )
     assert "units" in s.lead.attrs
     assert s.lead.attrs["units"] == pm.get_initialized().lead.attrs["units"]
+
+
+def test_bootstrap_PM_boolean_skill(perfectModelEnsemble_initialized_control):
+    """Test bootstrap with a user-defined metric returning boolean skill."""
+
+    def _mae_below(forecast, verif, dim=None, **metric_kwargs):
+        return abs(forecast - verif).mean(dim) < 0.5
+
+    metric = Metric(
+        name="mae_below",
+        function=_mae_below,
+        positive=True,
+        probabilistic=False,
+        unit_power=0,
+    )
+    s = perfectModelEnsemble_initialized_control.bootstrap(
+        iterations=ITERATIONS, comparison="m2e", dim=["init", "member"], metric=metric
+    )
+    assert "high_ci" in s.results
 
 
 @pytest.mark.parametrize("comparison,dim", comparison_dim_PM)

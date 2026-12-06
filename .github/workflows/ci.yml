@@ -57,9 +57,11 @@ jobs:
       && needs.detect-ci-trigger.result != 'failure'
       && needs.detect-ci-trigger.result != 'cancelled'
       && needs.detect-ci-trigger.outputs.triggered != 'true'
+    # A plain (non-login) bash: a login shell runs macOS's path_helper, which puts
+    # the runner image's own Python ahead of the one set up by setup-python.
     defaults:
         run:
-          shell: bash -l {0}
+          shell: bash
     strategy:
       fail-fast: false
       matrix:

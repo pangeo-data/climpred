@@ -1,6 +1,6 @@
 """Comparisons: How to compare forecast with verification."""
 
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 import dask
 import numpy as np
@@ -17,7 +17,7 @@ class Comparison:
     def __init__(
         self,
         name: str,
-        function: Callable[[Any, Any, Any], Tuple[xr.Dataset, xr.Dataset]],
+        function: Callable[..., Tuple[xr.Dataset, xr.Dataset]],
         hindcast: bool,
         probabilistic: bool,
         long_name: Optional[str] = None,

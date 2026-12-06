@@ -504,7 +504,9 @@ class HindcastEnsembleMachine(hypothesis.stateful.RuleBasedStateMachine):
     @hypothesis.stateful.initialize(he=hindcasts())
     def setup(self, he):
         self.he = he
-        # remove_bias(alignment="same_verifs") sets the other forecasts to NaN
+        # remove_bias estimates the bias per init month from the inits that verify.
+        # Forecasts of a month without any become NaN. With "maximize" every
+        # forecast verify() uses was itself part of the estimate.
         self.complete = True
 
     def _verifies(self, alignment="maximize"):
@@ -541,11 +543,12 @@ class HindcastEnsembleMachine(hypothesis.stateful.RuleBasedStateMachine):
         self.he = self.he.remove_bias(
             alignment=alignment, how="additive_mean", train_test_split="unfair"
         )
-        self.complete &= alignment != "same_verifs"
         me = self.he.verify(
             metric="me", comparison="e2o", dim="init", alignment=alignment
         )
-        xr.testing.assert_allclose(me, xr.zeros_like(me), atol=1e-10)
+        if self.complete:  # NaN from an earlier step makes the mean error NaN
+            xr.testing.assert_allclose(me, xr.zeros_like(me), atol=1e-10)
+        self.complete &= alignment == "maximize"
 
     @hypothesis.stateful.invariant()
     def valid_time_is_init_plus_lead(self):

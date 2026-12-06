@@ -73,11 +73,11 @@ def _apply_metric_at_given_lead(
             forecast or reference forecast.
     """
     # naming:: lforecast: forecast at lead; lverif: verification at lead
+    if inits is None:
+        raise ValueError("inits must be provided")
     if reference is None:
         if initialized is None:
             raise ValueError("initialized must be provided when reference is None")
-        if inits is None:
-            raise ValueError("inits must be provided when reference is None")
         # Use `.where()` instead of `.sel()` to account for resampled inits when
         # bootstrapping.
         lforecast = initialized.sel(lead=lead).where(
@@ -87,6 +87,8 @@ def _apply_metric_at_given_lead(
     elif reference == "persistence":
         lforecast, lverif = persistence(verif, inits, verif_dates, lead)
     elif reference == "uninitialized":
+        if hist is None:
+            raise ValueError("hist must be provided when reference='uninitialized'")
         lforecast, lverif = uninitialized(hist, verif, verif_dates, lead)
     elif reference == "climatology":
         lforecast, lverif = climatology(verif, inits, verif_dates, lead)

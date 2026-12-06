@@ -1,10 +1,13 @@
 """Property-based tests with hypothesis."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 import xarray as xr
 
-from climpred import HindcastEnsemble
+import climpred
+from climpred import HindcastEnsemble, PerfectModelEnsemble
 from climpred.alignment import return_inits_and_verif_dates
 from climpred.exceptions import CoordinateError
 from climpred.utils import (
@@ -14,6 +17,7 @@ from climpred.utils import (
 )
 
 hypothesis = pytest.importorskip("hypothesis")
+pytest.importorskip("hypothesis.stateful")
 st = pytest.importorskip("hypothesis.strategies")
 given, settings, assume = hypothesis.given, hypothesis.settings, hypothesis.assume
 
@@ -26,13 +30,23 @@ CALENDARS = [
     "proleptic_gregorian",
 ]
 # (init frequency, lead units)
-FREQ_UNITS = [("YS", "years"), ("MS", "months"), ("MS", "seasons"), ("D", "days")]
+FREQ_UNITS = [
+    ("YS", "years"),
+    ("YS-JUL", "years"),
+    ("MS", "months"),
+    ("ME", "months"),
+    ("MS", "seasons"),
+    ("QS-NOV", "seasons"),
+    ("7D", "weeks"),
+    ("D", "days"),
+    ("h", "hours"),
+]
 ALIGNMENTS = st.sampled_from(["maximize", "same_inits", "same_verifs"])
 REFERENCES = st.sampled_from([None, "persistence", "climatology"])
 
 
 @st.composite
-def hindcasts(draw, max_inits=12, max_leads=4, min_leads=1):
+def hindcasts(draw, max_inits=12, max_leads=4, min_leads=1, min_inits=1):
     """Draw a ``HindcastEnsemble`` with irregular inits and gappy observations."""
     calendar = draw(st.sampled_from(CALENDARS))
     freq, units = draw(st.sampled_from(FREQ_UNITS))
@@ -48,7 +62,11 @@ def hindcasts(draw, max_inits=12, max_leads=4, min_leads=1):
         use_cftime=True,
     )
     init_idx = sorted(
-        draw(st.sets(st.integers(0, max_inits - 1), min_size=1, max_size=max_inits))
+        draw(
+            st.sets(
+                st.integers(0, max_inits - 1), min_size=min_inits, max_size=max_inits
+            )
+        )
     )
     obs_idx = sorted(
         draw(st.sets(st.integers(0, grid.size - 1), min_size=1, max_size=grid.size))
@@ -68,6 +86,40 @@ def hindcasts(draw, max_inits=12, max_leads=4, min_leads=1):
         name="var",
     )
     return HindcastEnsemble(initialized.to_dataset()).add_observations(obs.to_dataset())
+
+
+@st.composite
+def perfect_models(draw, max_inits=6, max_members=4, min_leads=1):
+    """Draw a ``PerfectModelEnsemble`` with irregular inits and a control run."""
+    calendar = draw(st.sampled_from(CALENDARS))
+    freq, units = draw(st.sampled_from(FREQ_UNITS))
+    start = f"{draw(st.integers(3000, 3050))}-01-01"
+    leads = sorted(draw(st.sets(st.integers(1, 4), min_size=min_leads, max_size=3)))
+    n_members = draw(st.integers(2, max_members))
+    grid = xr.date_range(
+        start,
+        periods=max_inits + 3 * 4 + 1,
+        freq=freq,
+        calendar=calendar,
+        use_cftime=True,
+    )
+    init_idx = sorted(
+        draw(st.sets(st.integers(0, max_inits - 1), min_size=1, max_size=max_inits))
+    )
+    rng = np.random.default_rng(draw(st.integers(0, 2**16)))
+    initialized = xr.DataArray(
+        rng.normal(size=(len(init_idx), len(leads), n_members)),
+        dims=["init", "lead", "member"],
+        coords={"init": grid[init_idx], "lead": leads, "member": range(n_members)},
+        name="var",
+    )
+    initialized.lead.attrs["units"] = units
+    control = xr.DataArray(
+        rng.normal(size=grid.size), dims="time", coords={"time": grid}, name="var"
+    )
+    return PerfectModelEnsemble(initialized.to_dataset()).add_control(
+        control.to_dataset()
+    )
 
 
 @settings(deadline=None, max_examples=50)
@@ -130,10 +182,23 @@ def _expected_alignment(he, alignment):
     return inits, verif_dates
 
 
+def _inits_on_period_start(initialized):
+    """Whether inits fall on Jan 1st (yearly leads) or the 1st (monthly leads)."""
+    init = initialized.init.dt
+    units = initialized.lead.attrs["units"]
+    if units == "years":
+        return bool(((init.month == 1) & (init.day == 1)).all())
+    if units in ["months", "seasons"]:
+        return bool((init.day == 1).all())
+    return True
+
+
 @settings(deadline=None, max_examples=200)
 @given(he=hindcasts(), alignment=ALIGNMENTS)
 def test_alignment_matches_bruteforce(he, alignment):
     """Each alignment returns exactly the (init, verif) pairs its definition implies."""
+    if alignment == "same_inits":  # wrong dates for other inits, see GH#994
+        assume(_inits_on_period_start(he.get_initialized()))
     expected_inits, expected_verifs = _expected_alignment(he, alignment)
     forecast = he.get_initialized().rename({"init": "time"})
     observations = he.get_observations()
@@ -149,15 +214,22 @@ def test_alignment_matches_bruteforce(he, alignment):
         assert len(inits[lead]) == len(verif_dates[lead]), lead
 
 
-def _every_lead_verifies(he, alignment, reference):
-    """Whether every lead has an init to verify, also for persistence."""
+@settings(deadline=None, max_examples=20)
+@given(he=hindcasts(max_inits=130, min_inits=100), alignment=ALIGNMENTS)
+def test_alignment_matches_bruteforce_many_inits(he, alignment):
+    """Same as above for 100 or more inits, where ``_isin`` takes a faster path."""
+    test_alignment_matches_bruteforce.hypothesis.inner_test(he, alignment)
+
+
+def _every_lead_verifies(he, alignment, reference, min_inits=1):
+    """Whether every lead has ``min_inits`` inits to verify, also for persistence."""
     inits, _ = _expected_alignment(he, alignment)
     if reference == "persistence":  # persistence only uses inits with obs
         obs = he.get_observations().time
         persistence = he.sel(init=he.get_initialized().init.isin(obs))
         inits_with_obs, _ = _expected_alignment(persistence, alignment)
         inits = {lead: inits[lead] & inits_with_obs[lead] for lead in inits}
-    return all(inits.values())
+    return all(len(i) >= min_inits for i in inits.values())
 
 
 @settings(deadline=None, max_examples=50)
@@ -171,6 +243,8 @@ def test_verify_invariant_to_layout(he, alignment, reference, metric):
     """verify() does not depend on dim order, extra space dims or dask chunks."""
     # a lead without inits to verify crashes verify(), see GH#989
     assume(_every_lead_verifies(he, alignment, reference))
+    if alignment == "same_inits":  # wrong dates for other inits, see GH#994
+        assume(_inits_on_period_start(he.get_initialized()))
     kwargs = dict(
         metric=metric,
         comparison="e2o",
@@ -270,6 +344,8 @@ def test_verify_invariant_to_chunks(he, data, alignment, reference, setup):
     """
     # a lead without inits to verify crashes verify(), see GH#989
     assume(_every_lead_verifies(he, alignment, reference))
+    if alignment == "same_inits":  # wrong dates for other inits, see GH#994
+        assume(_inits_on_period_start(he.get_initialized()))
     metric, comparison, dim = setup
     kwargs = dict(
         metric=metric,
@@ -303,3 +379,195 @@ def test_verify_invariant_to_chunks(he, data, alignment, reference, setup):
         hypothesis.event("core dims in one chunk")
         actual = chunked.verify(**kwargs).compute()
     xr.testing.assert_allclose(actual, expected)
+
+
+@settings(deadline=None, max_examples=50)
+@given(he=hindcasts(), alignment=ALIGNMENTS)
+def test_verify_per_init_labels(he, alignment):
+    """``verify(dim=[])`` labels its results with inits of the hindcast."""
+    assume(_every_lead_verifies(he, alignment, None))  # GH#989
+    assume(_inits_on_period_start(he.get_initialized()))  # wrong labels, GH#994
+    skill = he.verify(metric="mae", comparison="e2o", dim=[], alignment=alignment)
+    assert set(np.atleast_1d(skill.init.values)) <= set(
+        he.get_initialized().init.values
+    )
+
+
+PM_COMPARISONS = {
+    "m2e": ["init", "member"],
+    "m2m": ["init", "member"],
+    "m2c": ["init", "member"],
+    "e2c": ["init"],
+}
+
+
+@settings(deadline=None, max_examples=50)
+@given(
+    pm=perfect_models(),
+    comparison=st.sampled_from(list(PM_COMPARISONS)),
+    reference=REFERENCES,
+    metric=st.sampled_from(["mae", "me", "rmse"]),
+)
+def test_perfect_model_invariant_to_layout(pm, comparison, reference, metric):
+    """PerfectModelEnsemble.verify() ignores dim order, extra space dims and chunks."""
+    if reference == "persistence":  # crashes for other inits, see GH#994
+        assume(_inits_on_period_start(pm.get_initialized()))
+    kwargs: dict[str, Any] = dict(
+        metric=metric,
+        comparison=comparison,
+        dim=PM_COMPARISONS[comparison],
+        reference=reference,
+    )
+    initialized, control = pm.get_initialized(), pm.get_control()
+    expected = pm.verify(**kwargs)
+
+    transposed = PerfectModelEnsemble(initialized.transpose("member", "lead", "init"))
+    xr.testing.assert_allclose(
+        transposed.add_control(control).verify(**kwargs), expected
+    )
+
+    spatial = PerfectModelEnsemble(initialized.expand_dims(x=2)).add_control(
+        control.expand_dims(x=2)
+    )
+    xr.testing.assert_allclose(spatial.verify(**kwargs).isel(x=0, drop=True), expected)
+    if reference != "climatology":  # climatology fails on dask, see GH#989
+        chunked = spatial.chunk({"x": 1}).verify(**kwargs).compute()
+        xr.testing.assert_allclose(chunked.isel(x=0, drop=True), expected)
+
+
+@settings(deadline=None, max_examples=50)
+@given(pm=perfect_models())
+def test_perfect_model_comparison_identities(pm):
+    """Mean error identities that follow from how the comparisons pair members.
+
+    ``m2e`` and ``m2m`` compare every member with the others, so the errors cancel.
+    The mean of member minus control is the ensemble mean minus control.
+    """
+    kwargs = dict(metric="me", dim=["init", "member"])
+    for comparison in ["m2e", "m2m"]:
+        me = pm.verify(comparison=comparison, **kwargs)
+        xr.testing.assert_allclose(me, xr.zeros_like(me), atol=1e-12)
+    xr.testing.assert_allclose(
+        pm.verify(comparison="m2c", **kwargs),
+        pm.verify(metric="me", comparison="e2c", dim=["init"]),
+    )
+
+
+@settings(deadline=None, max_examples=30)
+@given(
+    data=st.data(),
+    kind=st.sampled_from(["hindcast", "perfect"]),
+    iterations=st.integers(2, 4),  # iterations=1 crashes, see GH#989
+    resample_func=st.sampled_from(["resample_iterations", "resample_iterations_idx"]),
+    reference=st.sampled_from([None, "persistence"]),
+)
+def test_bootstrap(data, kind, iterations, resample_func, reference):
+    """bootstrap() reproduces verify(), orders its CI, bounds p and is seedable."""
+    if kind == "hindcast":
+        # a single lead gets squeezed away, see GH#989
+        ensemble = data.draw(hindcasts(min_leads=2), label="hindcast")
+        # a lead without inits to verify crashes verify(), see GH#989
+        assume(_every_lead_verifies(ensemble, "maximize", reference))
+        kwargs = dict(comparison="e2o", dim="init", alignment="maximize")
+    else:
+        ensemble = data.draw(perfect_models(min_leads=2), label="perfect model")
+        if reference == "persistence":  # crashes for other inits, see GH#994
+            assume(_inits_on_period_start(ensemble.get_initialized()))
+        kwargs = dict(comparison="m2e", dim=["init", "member"])
+    kwargs.update(metric="rmse", reference=reference)
+
+    def bootstrap():
+        np.random.seed(0)
+        with climpred.set_options(resample_iterations_func=resample_func):
+            return ensemble.bootstrap(
+                iterations=iterations, resample_dim="member", **kwargs
+            )
+
+    result = bootstrap()
+    xr.testing.assert_identical(bootstrap(), result)
+
+    skill = result.sel(results="verify skill", drop=True)
+    expected = ensemble.verify(**kwargs)
+    xr.testing.assert_allclose(
+        skill.drop_vars("skill", errors="ignore"),
+        expected.drop_vars("skill", errors="ignore"),
+    )
+    low, high = result.sel(results="low_ci"), result.sel(results="high_ci")
+    assert bool((low <= high).to_array().all())
+    if "p" in result.results:
+        # p compares each reference with the initialized forecast
+        p = result.sel(results="p", skill=[reference]).to_array()
+        assert bool(((p >= 0) & (p <= 1)).all())
+
+
+class HindcastEnsembleMachine(hypothesis.stateful.RuleBasedStateMachine):
+    """Chain selections, arithmetic and bias removal on a ``HindcastEnsemble``."""
+
+    @hypothesis.stateful.initialize(he=hindcasts())
+    def setup(self, he):
+        self.he = he
+        # remove_bias estimates the bias per init month from the inits that verify.
+        # Forecasts of a month without any become NaN. With "maximize" every
+        # forecast verify() uses was itself part of the estimate.
+        self.complete = True
+
+    def _verifies(self, alignment="maximize"):
+        return _every_lead_verifies(self.he, alignment, None)
+
+    @hypothesis.stateful.rule(data=st.data())
+    def select_leads(self, data):
+        leads = list(self.he.get_initialized().lead.values)
+        keep = data.draw(st.lists(st.sampled_from(leads), min_size=1, unique=True))
+        self.he = self.he.sel(lead=sorted(keep))
+
+    @hypothesis.stateful.rule(data=st.data())
+    def select_inits(self, data):
+        n = self.he.get_initialized().init.size
+        keep = data.draw(st.lists(st.integers(0, n - 1), min_size=1, unique=True))
+        self.he = self.he.isel(init=sorted(keep))
+
+    @hypothesis.stateful.rule(c=st.floats(-10, 10))
+    def add_constant(self, c):
+        """Shifting forecast and observations alike leaves the error unchanged."""
+        kwargs = dict(metric="mae", comparison="e2o", dim="init", alignment="maximize")
+        before = self.he.verify(**kwargs) if self._verifies() else None
+        self.he = self.he + c
+        if before is not None:
+            xr.testing.assert_allclose(self.he.verify(**kwargs), before)
+
+    @hypothesis.stateful.rule(alignment=ALIGNMENTS)
+    def remove_bias(self, alignment):
+        """After additive mean bias removal, the mean error is zero."""
+        # a lead with fewer than two inits to verify crashes, see GH#989
+        assume(_every_lead_verifies(self.he, alignment, None, min_inits=2))
+        # all forecasts become NaN for other inits, see GH#994
+        assume(_inits_on_period_start(self.he.get_initialized()))
+        self.he = self.he.remove_bias(
+            alignment=alignment, how="additive_mean", train_test_split="unfair"
+        )
+        me = self.he.verify(
+            metric="me", comparison="e2o", dim="init", alignment=alignment
+        )
+        if self.complete:  # NaN from an earlier step makes the mean error NaN
+            xr.testing.assert_allclose(me, xr.zeros_like(me), atol=1e-10)
+        self.complete &= alignment == "maximize"
+
+    @hypothesis.stateful.invariant()
+    def valid_time_is_init_plus_lead(self):
+        initialized = self.he.get_initialized()
+        expected = add_time_from_init_lead(initialized.drop_vars("valid_time"))
+        xr.testing.assert_equal(initialized.valid_time, expected.valid_time)
+
+    @hypothesis.stateful.invariant()
+    def verify_runs(self):
+        if self._verifies():
+            skill = self.he.verify(
+                metric="mae", comparison="e2o", dim="init", alignment="maximize"
+            )
+            assert bool(skill.notnull().to_array().all()) or not self.complete
+
+
+HindcastEnsembleMachine.TestCase.settings = settings(
+    deadline=None, max_examples=20, stateful_step_count=8
+)
+TestHindcastEnsembleMachine = HindcastEnsembleMachine.TestCase

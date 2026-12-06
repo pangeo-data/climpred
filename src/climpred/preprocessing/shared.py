@@ -62,7 +62,7 @@ def load_hindcast(
             # set new integer time
             member_ds = set_integer_time_axis(member_ds)
             member_list.append(member_ds)
-        member_ds = xr.concat(member_list, "member")
+        member_ds = xr.concat(member_list, "member")  # ty: ignore[no-matching-overload]
         init_list.append(member_ds)
     ds = xr.concat(init_list, "init").rename({"time": "lead"})
     ds["member"] = members

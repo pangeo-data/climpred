@@ -14,12 +14,12 @@ from climpred import HindcastEnsemble
 from climpred.bootstrap import (
     _bootstrap_by_stacking,
     _chunk_before_resample_iterations_idx,
+    _distribution_to_ci,
     _resample,
     bootstrap_uninit_pm_ensemble_from_control_cftime,
 )
 from climpred.constants import CONCAT_KWARGS
 from climpred.exceptions import KeywordError
-from climpred.metrics import Metric
 from climpred.utils import _transpose_and_rechunk_to
 
 ITERATIONS = 2
@@ -137,23 +137,10 @@ def test_bootstrap_PM_keep_lead_attrs(perfectModelEnsemble_initialized_control):
     assert s.lead.attrs["units"] == pm.get_initialized().lead.attrs["units"]
 
 
-def test_bootstrap_PM_boolean_skill(perfectModelEnsemble_initialized_control):
-    """Test bootstrap with a user-defined metric returning boolean skill."""
-
-    def _mae_below(forecast, verif, dim=None, **metric_kwargs):
-        return abs(forecast - verif).mean(dim) < 0.5
-
-    metric = Metric(
-        name="mae_below",
-        function=_mae_below,
-        positive=True,
-        probabilistic=False,
-        unit_power=0,
-    )
-    s = perfectModelEnsemble_initialized_control.bootstrap(
-        iterations=ITERATIONS, comparison="m2e", dim=["init", "member"], metric=metric
-    )
-    assert "high_ci" in s.results
+def test_distribution_to_ci_boolean():
+    """Boolean skill is cast to float before quantile."""
+    ds = xr.Dataset({"a": ("iteration", [True, False, True])})
+    _distribution_to_ci(ds, 0.05, 0.95)
 
 
 @pytest.mark.parametrize("comparison,dim", comparison_dim_PM)

@@ -321,9 +321,10 @@ def convert_init_lead_to_valid_time_lead(
         coords="different",
         compat="equals",
     )
-    return add_init_from_time_lead(swapped.drop_vars("init")).dropna(
+    result = add_init_from_time_lead(swapped.drop_vars("init")).dropna(
         "valid_time", how="all"
     )
+    return _transpose_like(result, skill, {"init": "valid_time"})
 
 
 def convert_valid_time_lead_to_init_lead(
@@ -382,8 +383,25 @@ def convert_valid_time_lead_to_init_lead(
         compat="equals",
         join="outer",
     )
-    return add_time_from_init_lead(swapped.drop_vars("valid_time")).dropna(
+    result = add_time_from_init_lead(swapped.drop_vars("valid_time")).dropna(
         "init", how="all"
+    )
+    return _transpose_like(result, skill, {"valid_time": "init"})
+
+
+def _transpose_like(result, like, rename):
+    """Transpose data in ``result`` to the dim order in ``like``, renaming dims.
+
+    Coordinates keep their dim order.
+    """
+
+    def _transpose(da, dims):
+        return da.transpose(*[rename.get(d, d) for d in dims], transpose_coords=False)
+
+    if isinstance(like, xr.DataArray):
+        return _transpose(result, like.dims)
+    return result.assign(
+        {k: _transpose(result[k], like[k].dims) for k in result.data_vars}
     )
 
 

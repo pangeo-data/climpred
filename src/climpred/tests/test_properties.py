@@ -76,9 +76,7 @@ def test_init_lead_valid_time_roundtrip(he, data):
     roundtrip = convert_valid_time_lead_to_init_lead(
         convert_init_lead_to_valid_time_lead(skill)
     )
-    xr.testing.assert_allclose(
-        roundtrip.transpose("init", "lead"), skill.transpose("init", "lead")
-    )
+    xr.testing.assert_allclose(roundtrip, skill)
 
 
 def _expected_alignment(he, alignment):

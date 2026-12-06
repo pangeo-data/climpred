@@ -5,7 +5,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, Optional, Union
 from urllib.request import urlretrieve as _urlretrieve
 
 import xarray as xr
@@ -136,7 +136,7 @@ def _initialize_proxy(proxy_dict):
 def load_dataset(
     name: Optional[str] = None,
     cache: bool = True,
-    cache_dir: str = _default_cache_dir,
+    cache_dir: Union[str, Path] = _default_cache_dir,
     github_url: str = "https://github.com/pangeo-data/climpred-data",
     branch: str = "master",
     extension: Optional[str] = None,

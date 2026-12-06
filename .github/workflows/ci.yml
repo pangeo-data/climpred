@@ -102,6 +102,12 @@ jobs:
       - name: Run tests
         run: |
           pytest -n auto --durations=20
+      # ty with all optional dependencies installed; the pre-commit hook only
+      # installs the core dependencies.
+      - name: Type check with ty
+        if: ${{ !cancelled() && matrix.os == 'ubuntu' && matrix.python-version == '3.14' }}
+        run: |
+          ty check
 
   minimum-test-conda:  # Runs testing suite with minimal dependencies
     name: Test minimum dependencies (Python${{ matrix.python-version }} ubuntu, conda)

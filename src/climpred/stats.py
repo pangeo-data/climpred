@@ -21,7 +21,7 @@ def rm_poly(
     fits = []
     if isinstance(ds, xr.Dataset):
         for v in coefficients:
-            name = v.replace("_polyfit_coefficients", "")
+            name = str(v).replace("_polyfit_coefficients", "")
             fit = xr.polyval(coord, coefficients[v]).rename(name)
             fits.append(fit)
         fits = xr.merge(fits)
@@ -165,7 +165,7 @@ def dpp(
             c2 = c2.expand_dims("c")
             c2["c"] = [i]
             c2[dim] = c[dim]
-            c = xr.concat([c, c2], "c")
+            c = xr.concat([c, c2], "c")  # ty: ignore[no-matching-overload]
         return c
 
     if not chunk:  # Resplandy 2015, Seferian 2018

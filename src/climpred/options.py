@@ -1,6 +1,8 @@
+from typing import Any, Dict
+
 from .constants import GROUPBY_SEASONALITIES
 
-OPTIONS = {
+OPTIONS: Dict[str, Any] = {
     "seasonality": "month",
     "PerfectModel_persistence_from_initialized_lead_0": False,
     "warn_for_failed_PredictionEnsemble_xr_call": True,

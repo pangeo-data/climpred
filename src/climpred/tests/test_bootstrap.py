@@ -452,7 +452,7 @@ def test_chunk_before_resample_iterations_idx(PM_ds_initialized_3d_full):
     print(
         format_bytes(ds_chunked_chunksize * iterations),
         "<",
-        format_bytes(1.5 * optimal_blocksize),
+        format_bytes(int(1.5 * optimal_blocksize)),
     )
     assert ds_chunked_chunksize * iterations < 1.5 * optimal_blocksize
 

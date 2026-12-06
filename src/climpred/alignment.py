@@ -135,7 +135,7 @@ def return_inits_and_verif_dates(
 
 
 def _maximize_alignment(
-    init_lead_matrix: xr.DataArray, all_verifs: xr.DataArray, leads: xr.DataArray
+    init_lead_matrix: xr.DataArray, all_verifs: xr.DataArray, leads: np.ndarray
 ) -> returnType:
     """Return inits and verif dates, maximizing the samples at each lead individually.
 
@@ -162,7 +162,7 @@ def _same_inits_alignment(
     init_lead_matrix: xr.DataArray,
     valid_inits: xr.DataArray,
     all_verifs: xr.DataArray,
-    leads: xr.DataArray,
+    leads: np.ndarray,
     n: Tuple[int, ...],
     freq: str,
 ) -> returnType:
@@ -184,7 +184,7 @@ def _same_verifs_alignment(
     init_lead_matrix: xr.DataArray,
     valid_inits: xr.DataArray,
     all_verifs: xr.DataArray,
-    leads: xr.DataArray,
+    leads: np.ndarray,
     n: Tuple[int, ...],
     freq: str,
 ) -> returnType:
@@ -215,7 +215,7 @@ def _same_verifs_alignment(
 
 
 def _construct_init_lead_matrix(
-    forecast: xr.Dataset, n: Tuple[int], freq: str, leads: xr.DataArray
+    forecast: xr.Dataset, n: Tuple[int], freq: str, leads: np.ndarray
 ) -> xr.DataArray:
     """Return xr.DataArray of "valid time" (init + lead) over all inits and leads.
 

@@ -14,7 +14,7 @@ from climpred.utils import (
 
 hypothesis = pytest.importorskip("hypothesis")
 st = pytest.importorskip("hypothesis.strategies")
-given, settings = hypothesis.given, hypothesis.settings
+given, settings, assume = hypothesis.given, hypothesis.settings, hypothesis.assume
 
 CALENDARS = [
     "standard",
@@ -26,15 +26,19 @@ CALENDARS = [
 ]
 # (init frequency, lead units)
 FREQ_UNITS = [("YS", "years"), ("MS", "months"), ("MS", "seasons"), ("D", "days")]
+ALIGNMENTS = st.sampled_from(["maximize", "same_inits", "same_verifs"])
+REFERENCES = st.sampled_from([None, "persistence", "climatology"])
 
 
 @st.composite
-def hindcasts(draw, max_inits=12, max_leads=4):
+def hindcasts(draw, max_inits=12, max_leads=4, min_leads=1):
     """Draw a ``HindcastEnsemble`` with irregular inits and gappy observations."""
     calendar = draw(st.sampled_from(CALENDARS))
     freq, units = draw(st.sampled_from(FREQ_UNITS))
     start = f"{draw(st.integers(1950, 2000))}-01-01"
-    leads = sorted(draw(st.sets(st.integers(0, max_leads), min_size=1, max_size=3)))
+    leads = sorted(
+        draw(st.sets(st.integers(0, max_leads), min_size=min_leads, max_size=3))
+    )
     grid = xr.date_range(
         start,
         periods=max_inits + 3 * max_leads + 1,
@@ -57,7 +61,10 @@ def hindcasts(draw, max_inits=12, max_leads=4):
     )
     initialized.lead.attrs["units"] = units
     obs = xr.DataArray(
-        np.zeros(len(obs_idx)), dims="time", coords={"time": grid[obs_idx]}, name="var"
+        np.random.default_rng(1).normal(size=len(obs_idx)),
+        dims="time",
+        coords={"time": grid[obs_idx]},
+        name="var",
     )
     return HindcastEnsemble(initialized.to_dataset()).add_observations(obs.to_dataset())
 
@@ -104,9 +111,7 @@ def _expected_alignment(he, alignment):
 
 
 @settings(deadline=None, max_examples=200)
-@given(
-    he=hindcasts(), alignment=st.sampled_from(["maximize", "same_inits", "same_verifs"])
-)
+@given(he=hindcasts(), alignment=ALIGNMENTS)
 def test_alignment_matches_bruteforce(he, alignment):
     """Each alignment returns exactly the (init, verif) pairs its definition implies."""
     expected_inits, expected_verifs = _expected_alignment(he, alignment)
@@ -122,3 +127,92 @@ def test_alignment_matches_bruteforce(he, alignment):
         assert set(verif_dates[lead]) == expected_verifs[lead], lead
         # init and verif dates are paired: init + lead == verif
         assert len(inits[lead]) == len(verif_dates[lead]), lead
+
+
+def _every_lead_verifies(he, alignment, reference):
+    """Whether every lead has an init to verify, also for persistence."""
+    inits, _ = _expected_alignment(he, alignment)
+    if reference == "persistence":  # persistence also needs obs at init
+        obs = set(he.get_observations().time.values)
+        inits = {lead: i & obs for lead, i in inits.items()}
+    return all(inits.values())
+
+
+@settings(deadline=None, max_examples=50)
+@given(
+    he=hindcasts(),
+    alignment=ALIGNMENTS,
+    reference=REFERENCES,
+    metric=st.sampled_from(["mae", "me", "rmse"]),
+)
+def test_verify_invariant_to_layout(he, alignment, reference, metric):
+    """verify() does not depend on dim order, extra space dims or dask chunks."""
+    # a lead without inits to verify crashes verify(), see GH#989
+    assume(_every_lead_verifies(he, alignment, reference))
+    kwargs = dict(
+        metric=metric,
+        comparison="e2o",
+        dim="init",
+        alignment=alignment,
+        reference=reference,
+    )
+    initialized, obs = he.get_initialized(), he.get_observations()
+    expected = he.verify(**kwargs)
+
+    transposed = HindcastEnsemble(initialized.transpose("member", "lead", "init"))
+    xr.testing.assert_allclose(
+        transposed.add_observations(obs).verify(**kwargs), expected
+    )
+
+    spatial = HindcastEnsemble(initialized.expand_dims(x=2)).add_observations(
+        obs.expand_dims(x=2)
+    )
+    xr.testing.assert_allclose(spatial.verify(**kwargs).isel(x=0, drop=True), expected)
+    if reference != "climatology":  # climatology fails on dask, see GH#989
+        chunked = spatial.chunk({"x": 1}).verify(**kwargs).compute()
+        xr.testing.assert_allclose(chunked.isel(x=0, drop=True), expected)
+
+    if metric == "me" and reference is None:  # linear: per-init mean == aggregate
+        per_init = he.verify(**{**kwargs, "dim": []})
+        if "init" not in per_init.dims:  # a single init gets squeezed, see GH#989
+            per_init = per_init.expand_dims("init")
+        per_init = per_init.mean("init")
+        extra_coords = set(per_init.coords) - set(expected.coords)
+        xr.testing.assert_allclose(per_init.drop_vars(extra_coords), expected)
+
+
+@settings(deadline=None, max_examples=50)
+@given(he=hindcasts(min_leads=2), reference=REFERENCES)
+def test_reference_skill_per_lead(he, reference):
+    """With ``maximize``, skill at a lead does not depend on the other leads.
+
+    Persistence equals its definition: ``obs(init)`` forecasts ``obs(init + lead)``.
+    """
+    # a lead without inits to verify crashes verify(), see GH#989
+    assume(_every_lead_verifies(he, "maximize", reference))
+    kwargs = dict(metric="me", comparison="e2o", dim="init", alignment="maximize")
+    skill = he.verify(reference=reference, **kwargs)
+    for lead in skill.lead.values:
+        xr.testing.assert_allclose(
+            he.sel(lead=[lead]).verify(reference=reference, **kwargs),
+            skill.sel(lead=lead),
+        )
+    if reference != "persistence":
+        return
+
+    obs = he.get_observations()["var"].to_series()
+    valid = he.get_initialized().valid_time
+    expected = [
+        np.mean(
+            [
+                obs[init] - obs[time]
+                for init, time in zip(valid.init.values, valid.sel(lead=lead).values)
+                if init in obs and time in obs
+            ]
+        )
+        for lead in valid.lead.values
+    ]
+    xr.testing.assert_allclose(
+        skill["var"].sel(skill="persistence", drop=True),
+        xr.DataArray(expected, dims="lead", coords={"lead": valid.lead}, name="var"),
+    )

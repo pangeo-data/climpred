@@ -115,7 +115,7 @@ by event:
 - **Linting**: flake8 (max-line-length 93, ignore W503)
 - **Docstring formatting**: blackdoc
 - **Type checking**: ty, pinned to 1.2.0. The pre-commit hook installs climpred's core
-  dependencies, and the Python 3.14 Linux `minimum-test-pypi` CI job runs `ty check` with all
+  dependencies (skipped on pre-commit.ci), and the Python 3.14 Linux `minimum-test-pypi` CI job runs `ty check` with all
   optional dependencies. Fix diagnostics rather than ignoring them; use
   `# ty: ignore[<rule>]` only for false positives (e.g. `xr.concat` on
   `Dataset | DataArray`).

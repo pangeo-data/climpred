@@ -60,6 +60,7 @@ docs = [
 io = [ "h5netcdf", "h5py", "netcdf4" ]  # use h5netcdf when encountering seg faults as in GitHub Actions CI
 regridding = [ "xesmf" ]  # for installation see https://pangeo-xesmf.readthedocs.io/
 test = [
+  "hypothesis",
   "netcdf4",
   "pre-commit",
   "pytest>=8",

@@ -27,6 +27,7 @@ dependencies:
   - xesmf
   # test
   - pre-commit
+  - hypothesis
   - pytest >=8.0.0
   - pytest-cov >=5.0
   - pytest-lazy-fixtures >=1.0.5

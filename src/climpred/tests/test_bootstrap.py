@@ -14,6 +14,7 @@ from climpred import HindcastEnsemble
 from climpred.bootstrap import (
     _bootstrap_by_stacking,
     _chunk_before_resample_iterations_idx,
+    _distribution_to_ci,
     _resample,
     bootstrap_uninit_pm_ensemble_from_control_cftime,
 )
@@ -134,6 +135,12 @@ def test_bootstrap_PM_keep_lead_attrs(perfectModelEnsemble_initialized_control):
     )
     assert "units" in s.lead.attrs
     assert s.lead.attrs["units"] == pm.get_initialized().lead.attrs["units"]
+
+
+def test_distribution_to_ci_boolean():
+    """Boolean skill is cast to float before quantile."""
+    ds = xr.Dataset({"a": ("iteration", [True, False, True])})
+    _distribution_to_ci(ds, 0.05, 0.95)
 
 
 @pytest.mark.parametrize("comparison,dim", comparison_dim_PM)

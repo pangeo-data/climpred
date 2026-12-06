@@ -58,10 +58,11 @@ repos:
         types: [python]
         exclude: 'asv_bench|debug_notebooks'
         pass_filenames: false
-        # climpred's core dependencies, so ty checks calls into them
+        # climpred's core dependencies, so ty checks calls into them. Not
+        # xskillscore: with scipy and statsmodels, pre-commit.ci fails to build it.
         additional_dependencies: [
           'ty==1.2.0', 'cf-xarray', 'cftime', 'dask', 'numpy', 'packaging',
-          'pandas', 'pooch', 'xarray', 'xskillscore',
+          'pandas', 'pooch', 'xarray',
         ]
 
   - repo: https://github.com/python-jsonschema/check-jsonschema
@@ -83,5 +84,5 @@ ci:
   autoupdate_branch: ''
   autoupdate_commit_msg: '[pre-commit.ci] pre-commit autoupdate'
   autoupdate_schedule: quarterly
-  skip: [ ty ]  # installs heavy dependencies; ci.yml runs ty check instead
+  skip: [ ]
   submodules: false

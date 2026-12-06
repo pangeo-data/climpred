@@ -51,7 +51,7 @@ def test_PerfectModelEnsemble_persistence_from_first_lead_warning_lead_non_zero(
         metric="mse", comparison="m2e", dim=["member", "init"], reference="persistence"
     )
     if call == "bootstrap":
-        kw["iterations"] = 2
+        kw = dict(kw, iterations=2)
     with set_options(PerfectModel_persistence_from_initialized_lead_0=True):
         with pytest.warns(UserWarning, match="Calculate persistence from lead=1"):
             # perfectModelEnsemble_initialized_control starts with lead 1

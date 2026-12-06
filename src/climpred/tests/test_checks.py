@@ -131,4 +131,4 @@ def test_nonplural_lead_units_works(da_lead, lead_units):
     with pytest.warns(UserWarning) as record:
         has_valid_lead_units(da_lead)
     expected = f'The letter "s" was appended to the lead units; now {lead_units}.'
-    assert record[0].message.args[0] == expected
+    assert str(record[0].message) == expected

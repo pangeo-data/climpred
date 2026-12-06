@@ -314,7 +314,7 @@ def convert_init_lead_to_valid_time_lead(
         raise ValueError("'valid_time' required in skill coordinates.")
     if len(skill.coords["valid_time"].dims) != 2:
         raise ValueError("Skill coordinates must be 2D.")
-    swapped = xr.concat(
+    swapped = xr.concat(  # ty: ignore[no-matching-overload]
         [skill.sel(lead=lead).swap_dims({"init": "valid_time"}) for lead in skill.lead],
         "lead",
         join="outer",
@@ -376,7 +376,7 @@ def convert_valid_time_lead_to_init_lead(
     if len(skill.coords["init"].dims) != 2:
         raise ValueError("'init' coordinate is not 2D.")
 
-    swapped = xr.concat(
+    swapped = xr.concat(  # ty: ignore[no-matching-overload]
         [skill.sel(lead=lead).swap_dims({"valid_time": "init"}) for lead in skill.lead],
         "lead",
         coords="different",

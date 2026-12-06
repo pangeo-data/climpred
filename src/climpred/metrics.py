@@ -3076,7 +3076,7 @@ def _crpss(
         * :py:func:`.xskillscore.crps_ensemble`
     """
     if dim is None:
-        dim = list(verif.dims)
+        dim = [str(d) for d in verif.dims]
     elif isinstance(dim, str):
         dim = [dim]
     # At this point dim should be a list
@@ -3195,7 +3195,7 @@ def _crpss_es(
 
     """
     if dim is None:
-        dim_list = verif.dims
+        dim_list = [str(d) for d in verif.dims]
     elif isinstance(dim, str):
         dim_list = [dim]
     else:
@@ -3853,7 +3853,9 @@ __rps = Metric(
 )
 
 
-def _contingency(forecast, verif, score="table", dim=None, **metric_kwargs):
+def _contingency(
+    forecast, verif, score="table", *, dim: Union[str, List[str]], **metric_kwargs
+):
     """Contingency table.
 
     Args:
@@ -4146,7 +4148,7 @@ def _less(
     forecast, verif = xr.broadcast(forecast, verif)
     numerator = _spread(forecast, verif, dim=dim, **metric_kwargs) ** 2
     denominator = _mse(forecast, verif, dim=dim, **metric_kwargs)
-    return np.log(numerator / denominator)
+    return np.log(numerator / denominator)  # ty: ignore[invalid-explicit-return]
 
 
 __less = Metric(

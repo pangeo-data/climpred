@@ -21,7 +21,7 @@ except ImportError:
 
 
 def plot_bootstrapped_skill_over_leadyear(
-    bootstrapped: xr.Dataset,
+    bootstrapped: Union[xr.Dataset, xr.DataArray],
     ax: Optional["plt.Axes"] = None,
     color_initialized: str = "indianred",
     color_uninitialized: str = "steelblue",
@@ -113,7 +113,7 @@ def plot_bootstrapped_skill_over_leadyear(
         for t in init_skill.lead.values:
             ax.text(
                 r_skill.lead.sel(lead=t),
-                r_ci.isel(quantile=0).sel(lead=t).values,
+                float(r_ci.isel(quantile=0).sel(lead=t)),
                 "%.2f" % float(p_r_over_init.sel(lead=t).values),
                 horizontalalignment="center",
                 verticalalignment="bottom",
@@ -138,7 +138,9 @@ def plot_bootstrapped_skill_over_leadyear(
     ax.xaxis.set_ticks(bootstrapped.lead.values)
     ax.legend(frameon=False, title=f"skill with {sig}% confidence interval:")
     ax.set_xlabel(f"Lead time [{bootstrapped.lead.attrs['units']}]")
-    ax.set_ylabel(get_metric_class(bootstrapped.attrs["metric"], ALL_METRICS).long_name)
+    ax.set_ylabel(
+        get_metric_class(bootstrapped.attrs["metric"], ALL_METRICS).long_name or ""
+    )
     return ax
 
 
@@ -180,7 +182,7 @@ def plot_lead_timeseries_hindcast(
         x = "valid_time"
     _check_only_climpred_dims(he)
     if variable is None:
-        variable = list(he.get_initialized().data_vars)[0]
+        variable = str(list(he.get_initialized().data_vars)[0])
     hind = he.get_initialized()[variable]
     hist = he.get_uninitialized()
     if isinstance(hist, xr.Dataset):
@@ -274,7 +276,7 @@ def plot_ensemble_perfect_model(
     x = "valid_time"
     _check_only_climpred_dims(pm)
     if variable is None:
-        variable = list(pm.get_initialized().data_vars)[0]
+        variable = str(list(pm.get_initialized().data_vars)[0])
     initialized = pm.get_initialized()[variable]
     uninitialized = pm.get_uninitialized()
     if isinstance(uninitialized, xr.Dataset):

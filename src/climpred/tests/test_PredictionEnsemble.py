@@ -2,6 +2,9 @@ import numpy as np
 import pytest
 import xarray as xr
 from pytest_lazy_fixtures import lf as lazy_fixture
+from xarray.core.coordinates import DatasetCoordinates
+from xarray.core.dataset import DataVariables
+from xarray.core.utils import Frozen
 from xarray.testing import assert_equal
 
 from climpred import HindcastEnsemble, PerfectModelEnsemble
@@ -360,7 +363,7 @@ pe_ids = ["HindcastEnsemble", "PerfectModelEnsemble"]
 
 @pytest.mark.parametrize("pe", pe, ids=pe_ids)
 def test_PredictionEnsemble_data_vars(pe):
-    assert isinstance(pe.data_vars, xr.core.dataset.DataVariables)
+    assert isinstance(pe.data_vars, DataVariables)
     assert list(pe.data_vars) == list(pe.get_initialized().data_vars)
     assert len(pe) == len(pe.data_vars)
 
@@ -379,7 +382,7 @@ def test_PredictionEnsemble_nbytes(pe):
 
 @pytest.mark.parametrize("pe", pe, ids=pe_ids)
 def test_PredictionEnsemble_coords(pe):
-    assert isinstance(pe.coords, xr.core.coordinates.DatasetCoordinates)
+    assert isinstance(pe.coords, DatasetCoordinates)
     assert "time" in pe.coords
     assert "time" not in pe.get_initialized().coords
 
@@ -392,7 +395,7 @@ def test_PredictionEnsemble_sizes(pe):
 
 @pytest.mark.parametrize("pe", pe, ids=pe_ids)
 def test_PredictionEnsemble_dims(pe):
-    assert isinstance(pe.dims, xr.core.utils.Frozen)
+    assert isinstance(pe.dims, Frozen)
     assert len(pe.dims) > len(pe.get_initialized().dims)
 
 

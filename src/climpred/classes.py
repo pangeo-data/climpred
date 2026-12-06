@@ -504,6 +504,7 @@ class PredictionEnsemble:
             return plot_ensemble_perfect_model(
                 self, variable=variable, ax=ax, show_members=show_members, cmap=cmap
             )
+        raise TypeError(f"plot is not implemented for {type(self).__name__}.")
 
     mathType = Union[
         int, float, np.ndarray, xr.DataArray, xr.Dataset, "PredictionEnsemble"
@@ -1063,7 +1064,7 @@ class PredictionEnsemble:
             reference = []
         dim = _sanitize_to_list(dim)
         if dim is None:
-            dim = list(self.get_initialized().isel(lead=0).dims)
+            dim = [str(d) for d in self.get_initialized().isel(lead=0).dims]
 
         verify_kwargs = dict(
             dim=dim,
@@ -1287,7 +1288,7 @@ class PerfectModelEnsemble(PredictionEnsemble):
         func: Callable[..., xr.Dataset],
         input_dict: Dict[str, Any],
         **kwargs: Any,
-    ) -> Union["PerfectModelEnsemble", xr.Dataset]:
+    ) -> xr.Dataset:
         """Loop through observations and apply an arbitrary climpred function.
 
         Args:
@@ -1716,7 +1717,7 @@ class PerfectModelEnsemble(PredictionEnsemble):
             "init": True,
         }
         if dim is None:
-            dim = list(self.get_initialized().isel(lead=0).dims)
+            dim = [str(d) for d in self.get_initialized().isel(lead=0).dims]
         res = self._apply_climpred_function(
             compute_climatology,
             input_dict=input_dict,
@@ -1884,7 +1885,7 @@ class HindcastEnsemble(PredictionEnsemble):
 
     def _apply_climpred_function(
         self, func: Callable[..., xr.Dataset], init: bool, **kwargs: Any
-    ) -> Union["HindcastEnsemble", xr.Dataset]:
+    ) -> xr.Dataset:
         """Loop through verification data and apply an arbitrary climpred function.
 
         Args:

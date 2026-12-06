@@ -42,37 +42,17 @@ alignmentType = str
 metric_kwargsType = Optional[Any]
 
 
-def _maybe_seasons_to_int(
-    ds: Union[xr.Dataset, xr.DataArray],
-) -> Union[xr.Dataset, xr.DataArray]:
-    """Set season str values or coords to int."""
-    seasonal = False
-    for season in ["DJF", "MAM", "JJA", "SON"]:
-        if season in ds:
-            seasonal = True
-    if seasonal:
-        ds = (
-            ds.str.replace("DJF", "1")
-            .str.replace("MAM", "2")
-            .str.replace("JJA", "3")
-            .str.replace("SON", "4")
-            .astype("int")
-        )
-    elif "season" in ds.coords:  # set season coords to int
-        seasonal = False
-        for season in ["DJF", "MAM", "JJA", "SON"]:
-            if season in ds.coords["season"]:
-                seasonal = True
-        if seasonal:
-            ds.coords["season"] = (
-                ds.coords.get("season")
-                .str.replace("DJF", "1")
-                .str.replace("MAM", "2")
-                .str.replace("JJA", "3")
-                .str.replace("SON", "4")
-                .astype("int")
-            )
-    return ds
+def _seasons_to_int(labels: xr.DataArray) -> xr.DataArray:
+    """Replace season labels ``DJF``, ``MAM``, ``JJA``, ``SON`` by 1 to 4."""
+    if not any(season in labels for season in ["DJF", "MAM", "JJA", "SON"]):
+        return labels
+    return (
+        labels.str.replace("DJF", "1")
+        .str.replace("MAM", "2")
+        .str.replace("JJA", "3")
+        .str.replace("SON", "4")
+        .astype("int")
+    )
 
 
 def persistence(
@@ -116,10 +96,12 @@ def climatology(
         )
 
         climatology_forecast = (
-            _maybe_seasons_to_int(climatology_day)
+            climatology_day.assign_coords(
+                {seasonality_str: _seasons_to_int(climatology_day[seasonality_str])}
+            )
             .sel(
                 {
-                    seasonality_str: _maybe_seasons_to_int(
+                    seasonality_str: _seasons_to_int(
                         seasonality_labels(verif_hind_union, "time")
                     )
                 },

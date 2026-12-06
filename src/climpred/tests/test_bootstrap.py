@@ -4,6 +4,7 @@ import dask
 import numpy as np
 import pytest
 import xarray as xr
+from dask.utils import format_bytes
 from pytest_lazy_fixtures import lf as lazy_fixture
 from xskillscore.core.resampling import (
     resample_iterations as _resample_iterations,
@@ -14,6 +15,7 @@ from climpred import HindcastEnsemble
 from climpred.bootstrap import (
     _bootstrap_by_stacking,
     _chunk_before_resample_iterations_idx,
+    _distribution_to_ci,
     _resample,
     bootstrap_uninit_pm_ensemble_from_control_cftime,
 )
@@ -134,6 +136,12 @@ def test_bootstrap_PM_keep_lead_attrs(perfectModelEnsemble_initialized_control):
     )
     assert "units" in s.lead.attrs
     assert s.lead.attrs["units"] == pm.get_initialized().lead.attrs["units"]
+
+
+def test_distribution_to_ci_boolean():
+    """Boolean skill is cast to float before quantile."""
+    ds = xr.Dataset({"a": ("iteration", [True, False, True])})
+    _distribution_to_ci(ds, 0.05, 0.95)
 
 
 @pytest.mark.parametrize("comparison,dim", comparison_dim_PM)
@@ -442,9 +450,9 @@ def test_chunk_before_resample_iterations_idx(PM_ds_initialized_3d_full):
     ).tos
     ds_chunked_chunksize = ds_chunked.data.nbytes / ds_chunked.data.npartitions
     print(
-        dask.utils.format_bytes(ds_chunked_chunksize * iterations),
+        format_bytes(ds_chunked_chunksize * iterations),
         "<",
-        dask.utils.format_bytes(1.5 * optimal_blocksize),
+        format_bytes(int(1.5 * optimal_blocksize)),
     )
     assert ds_chunked_chunksize * iterations < 1.5 * optimal_blocksize
 

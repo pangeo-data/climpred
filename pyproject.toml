@@ -142,7 +142,8 @@ allowed-unresolved-imports = [
   "xclim.**",
   "xesmf.**",
   "xrft.**",
-  "xsdba.**"
+  "xsdba.**",
+  "xskillscore.**"
 ]
 
 [tool.pytest]

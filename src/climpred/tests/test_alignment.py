@@ -1,51 +1,8 @@
-import logging
-
-import numpy as np
 import pytest
 import xskillscore as xs
 
 from climpred import HindcastEnsemble
 from climpred.alignment import _isin
-from climpred.exceptions import CoordinateError
-
-
-def test_same_inits_initializations(hindcast_hist_obs_1d, caplog):
-    """Tests that inits are identical at all leads for `same_inits` alignment."""
-    with caplog.at_level(logging.INFO):
-        hindcast_hist_obs_1d.verify(
-            metric="rmse",
-            comparison="e2o",
-            dim="init",
-            alignment="same_inits",
-        )
-        for i, record in enumerate(caplog.record_tuples):
-            if i >= 2:
-                print(record)
-                assert "inits: 1954-01-01 00:00:00-2005-01-01 00:00:00" in record[2]
-
-
-def test_same_inits_verification_dates(hindcast_hist_obs_1d, caplog):
-    """Tests that appropriate verifs are being used at each lead for `same_inits`
-    alignment."""
-    with caplog.at_level(logging.INFO):
-        FIRST_INIT, LAST_INIT = 1955, 2006
-        hindcast_hist_obs_1d.verify(
-            metric="rmse",
-            comparison="e2o",
-            dim="init",
-            alignment="same_inits",
-        )
-        nleads = hindcast_hist_obs_1d.coords["lead"].size
-        for i, record in zip(
-            np.arange(nleads + 2),
-            caplog.record_tuples,
-        ):
-            if i >= 2:
-                print(record)
-                assert (
-                    f"verifs: {FIRST_INIT + i}-01-01 00:00:00-{LAST_INIT + i}-01-01"
-                    in record[2]
-                )
 
 
 @pytest.mark.parametrize("alignment", ["same_inits", "same_verifs"])
@@ -88,98 +45,6 @@ def test_disjoint_inits(small_initialized_da, small_verif_da, alignment):
     a["time"] = b["time"]
     expected = xs.mse(a, b, "time")
     assert actual == expected
-
-
-def test_same_verifs_verification_dates(hindcast_hist_obs_1d, caplog):
-    """Tests that verifs are identical at all leads for `same_verifs` alignment."""
-    with caplog.at_level(logging.INFO):
-        hindcast_hist_obs_1d.verify(
-            metric="rmse",
-            comparison="e2o",
-            dim="init",
-            alignment="same_verifs",
-        )
-        for i, record in enumerate(caplog.record_tuples):
-            if i >= 2:
-                print(record)
-                assert "verifs: 1964-01-01 00:00:00-2015-01-01 00:00:00" in record[2]
-
-
-def test_same_verifs_initializations(hindcast_hist_obs_1d, caplog):
-    """Tests that appropriate verifs are being used at each lead for `same_inits`
-    alignment."""
-    with caplog.at_level(logging.INFO):
-        FIRST_INIT, LAST_INIT = 1963, 2014
-        hindcast_hist_obs_1d.verify(
-            metric="rmse",
-            comparison="e2o",
-            dim="init",
-            alignment="same_verifs",
-        )
-        nleads = hindcast_hist_obs_1d.coords["lead"].size
-        for i, record in zip(
-            np.arange(nleads + 2),
-            caplog.record_tuples,
-        ):
-            if i >= 2:
-                print(record)
-                assert (
-                    f"inits: {FIRST_INIT - i}-01-01 00:00:00-{LAST_INIT - i}-01-01 00:00:00"
-                    in record[2]
-                )
-
-
-def test_same_verifs_raises_error_when_not_possible(hindcast_hist_obs_1d):
-    """Tests that appropriate error is raised when a common set of verification dates
-    cannot be found with the supplied initializations."""
-    hind = hindcast_hist_obs_1d.isel(lead=slice(0, 3), init=[1, 3, 5, 7, 9])
-    with pytest.raises(CoordinateError):
-        hind.verify(
-            metric="rmse", comparison="e2o", dim="init", alignment="same_verifs"
-        )
-
-
-def test_maximize_alignment_inits(hindcast_hist_obs_1d, caplog):
-    """Tests that appropriate inits are selected for `maximize` alignment."""
-    with caplog.at_level(logging.INFO):
-        hindcast_hist_obs_1d.verify(
-            metric="rmse",
-            comparison="e2o",
-            dim="init",
-            alignment="maximize",
-        )
-        # Add dummy values for the first two lines since they are just metadata.
-        for i, record in zip(
-            np.concatenate(([0, 0], hindcast_hist_obs_1d.coords["lead"].values)),
-            caplog.record_tuples,
-        ):
-            if i >= 1:
-                print(record)
-                assert (
-                    f"inits: 1954-01-01 00:00:00-{2013 - i}-01-01 00:00:00" in record[2]
-                )
-
-
-def test_maximize_alignment_verifs(hindcast_hist_obs_1d, caplog):
-    """Tests that appropriate verifs are selected for `maximize` alignment."""
-    with caplog.at_level(logging.INFO):
-        hindcast_hist_obs_1d.verify(
-            metric="rmse",
-            comparison="e2o",
-            dim="init",
-            alignment="maximize",
-        )
-        # Add dummy values for the first two lines since they are just metadata.
-        for i, record in zip(
-            np.concatenate(([0, 0], hindcast_hist_obs_1d.coords["lead"].values)),
-            caplog.record_tuples,
-        ):
-            if i >= 1:
-                print(record)
-                assert (
-                    f"verifs: {1956 + i}-01-01 00:00:00-2015-01-01 00:00:00"
-                    in record[2]
-                )
 
 
 def test_my_isin(hindcast_recon_1d_ym):

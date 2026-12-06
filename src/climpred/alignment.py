@@ -1,6 +1,6 @@
 """Align ``initialized`` ``valid_time=init+lead`` with ``observations`` ``time``."""
 
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union, cast
 
 import dask
 import numpy as np
@@ -15,6 +15,11 @@ from .utils import get_multiple_lead_cftime_shift_args, shift_cftime_index
 returnType = Tuple[Dict[float, xr.DataArray], Dict[float, pd.Index]]
 
 
+def _asi8(da: xr.DataArray) -> np.ndarray:
+    """Return the integer times of a cftime coordinate, faster to compare."""
+    return cast(xr.CFTimeIndex, da.to_index()).asi8
+
+
 def _isin(
     init_lead_matrix: Union[xr.CFTimeIndex, xr.DataArray],
     all_verifs: Union[xr.CFTimeIndex, xr.DataArray],
@@ -27,21 +32,16 @@ def _isin(
     else:
         raise TypeError("init_lead_matrix must be a DataArray")
 
-    if not isinstance(all_verifs, xr.CFTimeIndex):
-        all_verifs = all_verifs.to_index()
+    verifs_asi8 = (
+        all_verifs.asi8 if isinstance(all_verifs, xr.CFTimeIndex) else _asi8(all_verifs)
+    )
     if len(init_lead_da.dims) == 2:
         init_lead_asi8 = np.vstack(
-            [
-                init_lead_da.sel(lead=i)
-                .to_index()
-                .asi8  # ty: ignore[missing-attribute]
-                for i in init_lead_da.lead
-            ]
+            [_asi8(init_lead_da.sel(lead=i)) for i in init_lead_da.lead]
         )
-        isin = np.isin(init_lead_asi8, all_verifs.asi8)
+        isin = np.isin(init_lead_asi8, verifs_asi8)
     elif len(init_lead_da.dims) == 1:
-        init_lead_da_idx: xr.CFTimeIndex = init_lead_da.to_index()
-        isin = np.isin(init_lead_da_idx.asi8, all_verifs.asi8)
+        isin = np.isin(_asi8(init_lead_da), verifs_asi8)
     else:
         raise ValueError("init_lead_matrix must have 1 or 2 dimensions")
     return xr.DataArray(

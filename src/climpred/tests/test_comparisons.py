@@ -146,7 +146,7 @@ def test_all(PM_ds_initialized_1d, comparison, metric):
 def test_new_comparison_passed_to_compute(
     PM_ds_initialized_1d, PM_ds_control_1d, metric
 ):
-    def my_m2me_comparison(ds, metric=None):
+    def _m2me(ds, metric=None):
         """Identical to m2e but median."""
         reference_list = []
         forecast_list = []
@@ -164,7 +164,7 @@ def test_new_comparison_passed_to_compute(
 
     my_m2me_comparison = Comparison(
         name="m2me",
-        function=my_m2me_comparison,
+        function=_m2me,
         probabilistic=False,
         hindcast=False,
     )

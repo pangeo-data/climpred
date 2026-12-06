@@ -396,7 +396,8 @@ def _transpose_like(result, like, rename):
     """
 
     def _transpose(da, dims):
-        return da.transpose(*[rename.get(d, d) for d in dims], transpose_coords=False)
+        order = [rename.get(d, d) for d in dims]
+        return da.transpose(*order, ..., transpose_coords=False)
 
     if isinstance(like, xr.DataArray):
         return _transpose(result, like.dims)

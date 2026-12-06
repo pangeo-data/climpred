@@ -113,7 +113,7 @@ def plot_bootstrapped_skill_over_leadyear(
         for t in init_skill.lead.values:
             ax.text(
                 r_skill.lead.sel(lead=t),
-                r_ci.isel(quantile=0).sel(lead=t).values,
+                float(r_ci.isel(quantile=0).sel(lead=t)),
                 "%.2f" % float(p_r_over_init.sel(lead=t).values),
                 horizontalalignment="center",
                 verticalalignment="bottom",
@@ -138,7 +138,9 @@ def plot_bootstrapped_skill_over_leadyear(
     ax.xaxis.set_ticks(bootstrapped.lead.values)
     ax.legend(frameon=False, title=f"skill with {sig}% confidence interval:")
     ax.set_xlabel(f"Lead time [{bootstrapped.lead.attrs['units']}]")
-    ax.set_ylabel(get_metric_class(bootstrapped.attrs["metric"], ALL_METRICS).long_name)
+    ax.set_ylabel(
+        get_metric_class(bootstrapped.attrs["metric"], ALL_METRICS).long_name or ""
+    )
     return ax
 
 

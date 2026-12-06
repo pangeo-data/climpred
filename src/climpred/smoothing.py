@@ -1,6 +1,6 @@
 """Spatial/temporal smoothing implemented in PredictionEnsemble.smooth()."""
 
-from typing import Dict, Optional
+from typing import Any, Dict, Optional, Union
 
 import numpy as np
 import xarray as xr
@@ -223,7 +223,9 @@ def _reset_temporal_axis(
     return ds_smoothed
 
 
-def _set_center_coord(ds: xr.Dataset, dim: str = "lead") -> xr.Dataset:
+def _set_center_coord(
+    ds: Union[xr.Dataset, xr.DataArray], dim: str = "lead"
+) -> Union[xr.Dataset, xr.DataArray]:
     """Set lead_center as a new coordinate."""
     new_dim = []
     old_dim = ds[dim].values
@@ -240,7 +242,7 @@ def smooth_goddard_2013(
     tsmooth_kws: Dict[str, int] = {"lead": 4},
     d_lon_lat_kws: Dict[str, float] = {"lon": 5, "lat": 5},
     how: str = "mean",
-    **xesmf_kwargs: str,
+    **xesmf_kwargs: Any,
 ) -> xr.Dataset:
     """Wrap to smooth as suggested by :cite:t:`Goddard2013`.
 

@@ -3195,7 +3195,7 @@ def _crpss_es(
 
     """
     if dim is None:
-        dim_list = verif.dims
+        dim_list = [str(d) for d in verif.dims]
     elif isinstance(dim, str):
         dim_list = [dim]
     else:
@@ -3853,7 +3853,9 @@ __rps = Metric(
 )
 
 
-def _contingency(forecast, verif, score="table", dim=None, **metric_kwargs):
+def _contingency(
+    forecast, verif, score="table", *, dim: Union[str, List[str]], **metric_kwargs
+):
     """Contingency table.
 
     Args:

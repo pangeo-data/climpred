@@ -498,12 +498,13 @@ class PredictionEnsemble:
                 cmap=cmap,
                 x=x,
             )
-        else:
+        elif isinstance(self, PerfectModelEnsemble):
             if cmap is None:
                 cmap = "tab10"
             return plot_ensemble_perfect_model(
                 self, variable=variable, ax=ax, show_members=show_members, cmap=cmap
             )
+        raise TypeError(f"plot is not implemented for {type(self).__name__}.")
 
     mathType = Union[
         int, float, np.ndarray, xr.DataArray, xr.Dataset, "PredictionEnsemble"

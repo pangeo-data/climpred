@@ -115,8 +115,6 @@ typeCheckingMode = "off"
 [tool.ty]
 [tool.ty.src]
 exclude = [ "asv_bench/", "docs/", "debug_notebooks/" ]
-[tool.ty.rules]
-invalid-argument-type = "ignore"
 [tool.ty.analysis]
 allowed-unresolved-imports = [
   "bias_correction.**",

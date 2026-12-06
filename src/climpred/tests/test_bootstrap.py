@@ -119,9 +119,13 @@ def test_bootstrap_resample_dim_member_init_uninit_ci(initialized, metric, align
     assert ci_diff.sel(skill=["initialized", "uninitialized"]).notnull().all(), print(
         ci_diff.sel(skill=["initialized", "uninitialized"])
     )
-    # no iteration variance
-    assert (ci_diff.sel(skill=["persistence", "climatology"]) == 0).all(), print(
-        ci_diff.sel(skill=["persistence", "climatology"])
+    # no iteration variance; pearson_r of the constant climatology forecast is
+    # undefined (NaN since xskillscore#501)
+    references = (
+        ["persistence"] if metric == "pearson_r" else ["persistence", "climatology"]
+    )
+    assert (ci_diff.sel(skill=references) == 0).all(), print(
+        ci_diff.sel(skill=references)
     )
 
 

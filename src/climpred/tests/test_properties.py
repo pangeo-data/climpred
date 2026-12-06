@@ -8,6 +8,7 @@ from climpred import HindcastEnsemble
 from climpred.alignment import return_inits_and_verif_dates
 from climpred.exceptions import CoordinateError
 from climpred.utils import (
+    add_time_from_init_lead,
     convert_init_lead_to_valid_time_lead,
     convert_valid_time_lead_to_init_lead,
 )
@@ -84,6 +85,25 @@ def test_init_lead_valid_time_roundtrip(he, data):
         convert_init_lead_to_valid_time_lead(skill)
     )
     xr.testing.assert_allclose(roundtrip, skill)
+
+
+def test_valid_time_conversion_keeps_variables_without_init():
+    """A Dataset variable without ``init`` passes through the conversion."""
+    initialized = add_time_from_init_lead(
+        xr.Dataset(
+            {
+                "skill": (("init", "lead", "x"), np.zeros((3, 2, 2))),
+                "mask": ("x", [1, 0]),
+            },
+            coords={
+                "init": xr.date_range("2000", periods=3, freq="YS", use_cftime=True),
+                "lead": ("lead", [1, 2], {"units": "years"}),
+            },
+        )
+    )
+    converted = convert_init_lead_to_valid_time_lead(initialized)
+    assert converted["skill"].dims == ("valid_time", "lead", "x")
+    assert converted["mask"].dims[0] == "x"
 
 
 def _expected_alignment(he, alignment):

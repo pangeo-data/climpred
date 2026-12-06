@@ -5,6 +5,7 @@ from typing import List, Optional, Union
 
 import dask
 import xarray as xr
+from dask.system import CPU_COUNT
 
 from .constants import (
     CF_LONG_NAMES,
@@ -16,7 +17,7 @@ from .constants import (
 from .exceptions import DatasetError, DimensionError, VariableError
 from .options import OPTIONS
 
-NCPU = dask.system.CPU_COUNT
+NCPU = CPU_COUNT
 
 
 # --------------------------------------#

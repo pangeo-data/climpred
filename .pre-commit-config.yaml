@@ -58,7 +58,12 @@ repos:
         types: [python]
         exclude: 'asv_bench|debug_notebooks'
         pass_filenames: false
-        additional_dependencies: ['ty>=0.0.1a14']
+        # climpred's core dependencies, so ty checks calls into them. Not
+        # xskillscore: with scipy and statsmodels, pre-commit.ci fails to build it.
+        additional_dependencies: [
+          'ty==1.2.0', 'cf-xarray', 'cftime', 'dask', 'numpy', 'packaging',
+          'pandas', 'pooch', 'xarray',
+        ]
 
   - repo: https://github.com/python-jsonschema/check-jsonschema
     rev: 0.38.2

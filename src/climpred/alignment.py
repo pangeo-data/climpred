@@ -4,6 +4,7 @@ from typing import Dict, List, Optional, Tuple, Union
 
 import dask
 import numpy as np
+import pandas as pd
 import xarray as xr
 
 from .checks import is_in_list
@@ -11,7 +12,7 @@ from .constants import VALID_ALIGNMENTS
 from .exceptions import CoordinateError
 from .utils import get_multiple_lead_cftime_shift_args, shift_cftime_index
 
-returnType = Tuple[Dict[float, xr.DataArray], Dict[float, xr.CFTimeIndex]]
+returnType = Tuple[Dict[float, xr.DataArray], Dict[float, pd.Index]]
 
 
 def _isin(
@@ -30,7 +31,12 @@ def _isin(
         all_verifs = all_verifs.to_index()
     if len(init_lead_da.dims) == 2:
         init_lead_asi8 = np.vstack(
-            [init_lead_da.sel(lead=i).to_index().asi8 for i in init_lead_da.lead]
+            [
+                init_lead_da.sel(lead=i)
+                .to_index()
+                .asi8  # ty: ignore[missing-attribute]
+                for i in init_lead_da.lead
+            ]
         )
         isin = np.isin(init_lead_asi8, all_verifs.asi8)
     elif len(init_lead_da.dims) == 1:

@@ -77,7 +77,7 @@ Homepage = "https://climpred.readthedocs.io/en/stable/"
 Source = "https://github.com/pangeo-data/climpred"
 
 [dependency-groups]
-dev = [ "black", "climpred[docs]", "flake8", "isort", "jupyterlab", "pylint", "pytest-sugar", "ty>=0.0.1a14" ]
+dev = [ "black", "climpred[docs]", "flake8", "isort", "jupyterlab", "pylint", "pytest-sugar", "ty==1.2" ]
 docs = [ "climpred[docs]" ]
 
 [tool.setuptools]
@@ -124,9 +124,6 @@ unknown-argument = "ignore"
 allowed-unresolved-imports = [
   "bias_correction.**",
   "bottleneck.**",
-  "cf_xarray.**",
-  "cftime.**",
-  "dask.**",
   "distributed.**",
   "fsspec.**",
   "intake.**",
@@ -135,10 +132,6 @@ allowed-unresolved-imports = [
   "nc_time_axis.**",
   "netCDF4.**",
   "numba.**",
-  "numpy.**",
-  "packaging.**",
-  "pandas.**",
-  "pooch.**",
   "properscoring.**",
   "pytest.**",
   "pytest_lazy_fixtures.**",
@@ -146,7 +139,6 @@ allowed-unresolved-imports = [
   "setuptools.**",
   "toolz.**",
   "tqdm.**",
-  "xarray.**",
   "xclim.**",
   "xesmf.**",
   "xrft.**",

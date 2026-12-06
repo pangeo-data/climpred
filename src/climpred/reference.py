@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 import pandas as pd
 import xarray as xr
+from xarray.core.types import T_Xarray
 
 from .alignment import return_inits_and_verif_dates
 from .checks import has_valid_lead_units
@@ -42,9 +43,7 @@ alignmentType = str
 metric_kwargsType = Optional[Any]
 
 
-def _maybe_seasons_to_int(
-    ds: Union[xr.Dataset, xr.DataArray],
-) -> Union[xr.Dataset, xr.DataArray]:
+def _maybe_seasons_to_int(ds: T_Xarray) -> T_Xarray:
     """Set season str values or coords to int."""
     seasonal = False
     for season in ["DJF", "MAM", "JJA", "SON"]:
@@ -65,7 +64,7 @@ def _maybe_seasons_to_int(
                 seasonal = True
         if seasonal:
             ds.coords["season"] = (
-                ds.coords.get("season")
+                ds.coords["season"]
                 .str.replace("DJF", "1")
                 .str.replace("MAM", "2")
                 .str.replace("JJA", "3")

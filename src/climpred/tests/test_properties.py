@@ -132,9 +132,11 @@ def test_alignment_matches_bruteforce(he, alignment):
 def _every_lead_verifies(he, alignment, reference):
     """Whether every lead has an init to verify, also for persistence."""
     inits, _ = _expected_alignment(he, alignment)
-    if reference == "persistence":  # persistence also needs obs at init
-        obs = set(he.get_observations().time.values)
-        inits = {lead: i & obs for lead, i in inits.items()}
+    if reference == "persistence":  # persistence only uses inits with obs
+        obs = he.get_observations().time
+        persistence = he.sel(init=he.get_initialized().init.isin(obs))
+        inits_with_obs, _ = _expected_alignment(persistence, alignment)
+        inits = {lead: inits[lead] & inits_with_obs[lead] for lead in inits}
     return all(inits.values())
 
 

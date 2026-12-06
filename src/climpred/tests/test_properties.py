@@ -238,3 +238,68 @@ def test_reference_skill_per_lead(he, reference):
         skill["var"].sel(skill="persistence", drop=True),
         xr.DataArray(expected, dims="lead", coords={"lead": valid.lead}, name="var"),
     )
+
+
+@st.composite
+def chunks(draw, sizes):
+    """Draw a chunk size, or -1 for a single chunk, for each dimension."""
+    return {d: draw(st.sampled_from([-1, *range(1, n + 1)])) for d, n in sizes.items()}
+
+
+@settings(deadline=None, max_examples=50)
+@given(
+    he=hindcasts(),
+    data=st.data(),
+    alignment=ALIGNMENTS,
+    reference=st.sampled_from([None, "persistence"]),  # climatology: GH#989
+    setup=st.sampled_from(
+        [
+            ("mae", "e2o", ["init"]),
+            ("me", "e2o", []),
+            ("pearson_r", "e2o", ["init"]),
+            ("rmse", "m2o", ["init", "member"]),
+            ("crps", "m2o", ["init", "member"]),
+        ]
+    ),
+)
+def test_verify_invariant_to_chunks(he, data, alignment, reference, setup):
+    """Dask chunks do not change verify().
+
+    Several chunks along a dimension the metric reduces over may instead raise the
+    documented error, never a different result.
+    """
+    # a lead without inits to verify crashes verify(), see GH#989
+    assume(_every_lead_verifies(he, alignment, reference))
+    metric, comparison, dim = setup
+    kwargs = dict(
+        metric=metric,
+        comparison=comparison,
+        dim=dim,
+        alignment=alignment,
+        reference=reference,
+    )
+    scale = xr.DataArray([1.0, 2.0, 3.0], dims="x")
+    initialized = he.get_initialized() * scale
+    obs = he.get_observations() * scale
+    expected = HindcastEnsemble(initialized).add_observations(obs).verify(**kwargs)
+
+    init_chunks = data.draw(chunks(initialized.sizes), label="initialized chunks")
+    obs_chunks = data.draw(chunks(obs.sizes), label="observations chunks")
+    chunked = HindcastEnsemble(initialized.chunk(init_chunks)).add_observations(
+        obs.chunk(obs_chunks)
+    )
+    core_dims_chunked = any(
+        chunked.get_initialized().chunksizes[d][0] < initialized.sizes[d] for d in dim
+    ) or (chunked.get_observations().chunksizes["time"][0] < obs.sizes["time"])
+    if core_dims_chunked:
+        try:
+            actual = chunked.verify(**kwargs).compute()
+        except ValueError as e:
+            assert "consists of multiple chunks" in str(e)
+            hypothesis.event("core dims chunked: documented error")
+            return
+        hypothesis.event("core dims chunked: same result")
+    else:
+        hypothesis.event("core dims in one chunk")
+        actual = chunked.verify(**kwargs).compute()
+    xr.testing.assert_allclose(actual, expected)

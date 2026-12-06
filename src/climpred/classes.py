@@ -654,6 +654,7 @@ class PredictionEnsemble:
             "_repr_json_",
             "_repr_mimebundle_",
             "_repr_javascript_",
+            "_repr_pretty_",
         ]:
             return None  # typing: ignore
 

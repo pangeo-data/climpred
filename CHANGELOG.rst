@@ -32,7 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
-- :py:meth:`.HindcastEnsemble.bootstrap` and :py:meth:`.PerfectModelEnsemble.bootstrap` no longer raise ``AttributeError`` under NumPy 2 when the skill is boolean, e.g. from a user-defined :py:class:`~climpred.metrics.Metric`. The boolean skill is now cast to ``float64`` instead of the removed ``np.float_`` before computing confidence intervals. `Aaron Spring`_
+- :py:meth:`.HindcastEnsemble.bootstrap` and :py:meth:`.PerfectModelEnsemble.bootstrap` no longer raise ``AttributeError`` under NumPy 2 when the skill is boolean, e.g. from a user-defined :py:class:`~climpred.metrics.Metric`. The boolean skill is now cast to ``float64`` instead of the removed ``np.float_`` before computing confidence intervals. (:issue:`983`) `Aaron Spring`_
 - ``set_options(seasonality="weekofyear")`` works again with ``xarray`` 2026.12, which removed ``.dt.weekofyear``. Bias removal and the ``climatology`` reference now group by ``.dt.isocalendar().week`` through the new ``climpred.utils.groupby_seasonality``. (:issue:`981`) `Aaron Spring`_
 - :py:meth:`.PerfectModelEnsemble.generate_uninitialized` and ``bootstrap`` raise a clear ``ValueError`` when monthly leads meet a ``control`` that is not on the first of the month. (:issue:`858`, :pr:`973`) `Roman Claudiu`_
 - Pull requests from contributors without write access must link an issue with a closing keyword (``Closes #123``) in the description. The new ``require-linked-issue.yml`` workflow labels pull requests without one ``needs-issue``, comments and closes them, and reopens them once the description links an issue. A maintainer reopening a pull request exempts it (``issue-check-override`` label) (:issue:`980`, :pr:`979`). `Aaron Spring`_

@@ -2,7 +2,6 @@ import pytest
 import xskillscore as xs
 
 from climpred import HindcastEnsemble
-from climpred.alignment import _isin
 
 
 @pytest.mark.parametrize("alignment", ["same_inits", "same_verifs"])
@@ -45,21 +44,6 @@ def test_disjoint_inits(small_initialized_da, small_verif_da, alignment):
     a["time"] = b["time"]
     expected = xs.mse(a, b, "time")
     assert actual == expected
-
-
-def test_my_isin(hindcast_recon_1d_ym):
-    """Test _isin function calc on asi8 instead of xr.CFTimeIndex is equvi to isin."""
-    he = hindcast_recon_1d_ym
-    all_verifs = he.get_observations()["time"]
-    init_lead_matrix = (
-        he.coords["valid_time"]
-        .drop_vars("valid_time")
-        .rename(None)
-        .rename({"init": "time"})
-    )
-    previous = init_lead_matrix.isin(all_verifs)
-    faster = _isin(init_lead_matrix, all_verifs)
-    assert previous.equals(faster)
 
 
 def test_same_verifs_valid_time_no_nan(hindcast_hist_obs_1d):

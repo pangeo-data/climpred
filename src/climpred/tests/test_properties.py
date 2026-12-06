@@ -1,5 +1,7 @@
 """Property-based tests with hypothesis."""
 
+from typing import Any
+
 import numpy as np
 import pytest
 import xarray as xr
@@ -410,7 +412,7 @@ def test_perfect_model_invariant_to_layout(pm, comparison, reference, metric):
     """PerfectModelEnsemble.verify() ignores dim order, extra space dims and chunks."""
     if reference == "persistence":  # crashes for other inits, see GH#994
         assume(_inits_on_period_start(pm.get_initialized()))
-    kwargs = dict(
+    kwargs: dict[str, Any] = dict(
         metric=metric,
         comparison=comparison,
         dim=PM_COMPARISONS[comparison],

@@ -21,7 +21,7 @@ except ImportError:
 
 
 def plot_bootstrapped_skill_over_leadyear(
-    bootstrapped: xr.Dataset,
+    bootstrapped: Union[xr.Dataset, xr.DataArray],
     ax: Optional["plt.Axes"] = None,
     color_initialized: str = "indianred",
     color_uninitialized: str = "steelblue",
@@ -180,7 +180,7 @@ def plot_lead_timeseries_hindcast(
         x = "valid_time"
     _check_only_climpred_dims(he)
     if variable is None:
-        variable = list(he.get_initialized().data_vars)[0]
+        variable = str(list(he.get_initialized().data_vars)[0])
     hind = he.get_initialized()[variable]
     hist = he.get_uninitialized()
     if isinstance(hist, xr.Dataset):
@@ -274,7 +274,7 @@ def plot_ensemble_perfect_model(
     x = "valid_time"
     _check_only_climpred_dims(pm)
     if variable is None:
-        variable = list(pm.get_initialized().data_vars)[0]
+        variable = str(list(pm.get_initialized().data_vars)[0])
     initialized = pm.get_initialized()[variable]
     uninitialized = pm.get_uninitialized()
     if isinstance(uninitialized, xr.Dataset):

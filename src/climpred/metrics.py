@@ -3076,7 +3076,7 @@ def _crpss(
         * :py:func:`.xskillscore.crps_ensemble`
     """
     if dim is None:
-        dim = list(verif.dims)
+        dim = [str(d) for d in verif.dims]
     elif isinstance(dim, str):
         dim = [dim]
     # At this point dim should be a list

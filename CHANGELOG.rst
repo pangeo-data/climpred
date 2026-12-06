@@ -33,6 +33,7 @@ New Features
 Internals/Minor Fixes
 ---------------------
 - ``ty`` checks ``invalid-assignment`` again; its 10 diagnostics are fixed without changing results. (:issue:`992`, :pr:`997`) `Aaron Spring`_
+- ``ty`` checks all rules again: ``invalid-argument-type`` is on and its 26 diagnostics are fixed without changing results. (:issue:`992`) `Aaron Spring`_
 - ``ty`` checks ``missing-argument`` and ``unknown-argument`` again; ``Comparison.function`` is annotated as ``Callable[..., ...]``. (:issue:`992`, :pr:`993`) `Aaron Spring`_
 - ``ty`` (pinned to 1.2.0) now runs with climpred's dependencies installed in pre-commit and CI, and its 34 diagnostics are fixed. (:issue:`987`, :pr:`988`) `Aaron Spring`_
 - :py:meth:`.HindcastEnsemble.bootstrap` and :py:meth:`.PerfectModelEnsemble.bootstrap` no longer raise ``AttributeError`` under NumPy 2 when the skill is boolean, e.g. from a user-defined :py:class:`~climpred.metrics.Metric`. The boolean skill is now cast to ``float64`` instead of the removed ``np.float_`` before computing confidence intervals. (:issue:`983`, :pr:`984`) `Aaron Spring`_

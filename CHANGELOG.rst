@@ -32,7 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
-- ``ty`` checks ``missing-argument`` and ``unknown-argument`` again; ``Comparison.function`` is annotated as ``Callable[..., ...]``. (:issue:`992`) `Aaron Spring`_
+- ``ty`` checks ``missing-argument`` and ``unknown-argument`` again; ``Comparison.function`` is annotated as ``Callable[..., ...]``. (:issue:`992`, :pr:`993`) `Aaron Spring`_
 - ``ty`` (pinned to 1.2.0) now runs with climpred's dependencies installed in pre-commit and CI, and its 34 diagnostics are fixed. (:issue:`987`, :pr:`988`) `Aaron Spring`_
 - :py:meth:`.HindcastEnsemble.bootstrap` and :py:meth:`.PerfectModelEnsemble.bootstrap` no longer raise ``AttributeError`` under NumPy 2 when the skill is boolean, e.g. from a user-defined :py:class:`~climpred.metrics.Metric`. The boolean skill is now cast to ``float64`` instead of the removed ``np.float_`` before computing confidence intervals. (:issue:`983`, :pr:`984`) `Aaron Spring`_
 - ``set_options(seasonality="weekofyear")`` works again with ``xarray`` 2026.12, which removed ``.dt.weekofyear``. Bias removal and the ``climatology`` reference now group by ``.dt.isocalendar().week`` through the new ``climpred.utils.groupby_seasonality``. (:issue:`981`) `Aaron Spring`_

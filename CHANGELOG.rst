@@ -32,6 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
+- ``ty`` now type-checks calls into climpred's dependencies. The pre-commit hook installs the core dependencies and the Python 3.14 Linux ``minimum-test-pypi`` CI job runs ``ty check`` with all optional dependencies; before, ``ty`` ran without them and could not check any call into ``numpy``, ``xarray`` or ``pandas``. ``ty`` is pinned to 1.2.0. Fixed the 34 diagnostics this revealed, mostly type annotations; ``CONCAT_KWARGS`` is now a ``TypedDict``. `Aaron Spring`_
 - :py:meth:`.HindcastEnsemble.bootstrap` and :py:meth:`.PerfectModelEnsemble.bootstrap` no longer raise ``AttributeError`` under NumPy 2 when the skill is boolean, e.g. from a user-defined :py:class:`~climpred.metrics.Metric`. The boolean skill is now cast to ``float64`` instead of the removed ``np.float_`` before computing confidence intervals. (:issue:`983`, :pr:`984`) `Aaron Spring`_
 - ``set_options(seasonality="weekofyear")`` works again with ``xarray`` 2026.12, which removed ``.dt.weekofyear``. Bias removal and the ``climatology`` reference now group by ``.dt.isocalendar().week`` through the new ``climpred.utils.groupby_seasonality``. (:issue:`981`) `Aaron Spring`_
 - :py:meth:`.PerfectModelEnsemble.generate_uninitialized` and ``bootstrap`` raise a clear ``ValueError`` when monthly leads meet a ``control`` that is not on the first of the month. (:issue:`858`, :pr:`973`) `Roman Claudiu`_

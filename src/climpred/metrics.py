@@ -4146,7 +4146,7 @@ def _less(
     forecast, verif = xr.broadcast(forecast, verif)
     numerator = _spread(forecast, verif, dim=dim, **metric_kwargs) ** 2
     denominator = _mse(forecast, verif, dim=dim, **metric_kwargs)
-    return np.log(numerator / denominator)
+    return np.log(numerator / denominator)  # ty: ignore[invalid-explicit-return]
 
 
 __less = Metric(

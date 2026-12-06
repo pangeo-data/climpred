@@ -498,7 +498,7 @@ class PredictionEnsemble:
                 cmap=cmap,
                 x=x,
             )
-        elif isinstance(self, PerfectModelEnsemble):
+        else:
             if cmap is None:
                 cmap = "tab10"
             return plot_ensemble_perfect_model(
@@ -1062,7 +1062,7 @@ class PredictionEnsemble:
             reference = []
         dim = _sanitize_to_list(dim)
         if dim is None:
-            dim = list(self.get_initialized().isel(lead=0).dims)
+            dim = [str(d) for d in self.get_initialized().isel(lead=0).dims]
 
         verify_kwargs = dict(
             dim=dim,
@@ -1286,7 +1286,7 @@ class PerfectModelEnsemble(PredictionEnsemble):
         func: Callable[..., xr.Dataset],
         input_dict: Dict[str, Any],
         **kwargs: Any,
-    ) -> Union["PerfectModelEnsemble", xr.Dataset]:
+    ) -> xr.Dataset:
         """Loop through observations and apply an arbitrary climpred function.
 
         Args:
@@ -1883,7 +1883,7 @@ class HindcastEnsemble(PredictionEnsemble):
 
     def _apply_climpred_function(
         self, func: Callable[..., xr.Dataset], init: bool, **kwargs: Any
-    ) -> Union["HindcastEnsemble", xr.Dataset]:
+    ) -> xr.Dataset:
         """Loop through verification data and apply an arbitrary climpred function.
 
         Args:

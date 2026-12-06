@@ -123,8 +123,9 @@ def test_PredictionEnsemble_plot(
 @pytest.mark.parametrize("return_xr", [False, True])
 def test_HindcastEnsemble_plot_alignment(hindcast_hist_obs_1d, alignment, return_xr):
     """Test HindcastEnsemble.plot_alignment()"""
-    import matplotlib
     import xarray as xr
+    from matplotlib.collections import QuadMesh
+    from xarray.plot.facetgrid import FacetGrid
 
     if return_xr:
         assert isinstance(
@@ -138,7 +139,7 @@ def test_HindcastEnsemble_plot_alignment(hindcast_hist_obs_1d, alignment, return
             hindcast_hist_obs_1d.plot_alignment(
                 alignment=alignment, return_xr=return_xr
             ),
-            (xr.plot.facetgrid.FacetGrid, matplotlib.collections.QuadMesh),
+            (FacetGrid, QuadMesh),
         )
 
 

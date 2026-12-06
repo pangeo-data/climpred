@@ -1,3 +1,5 @@
+from typing import Literal, TypedDict
+
 # for general checks of climpred-required dimensions
 CLIMPRED_ENSEMBLE_DIMS = ["init", "member", "lead"]
 # corresponding CF-complying standard_names from http://cfconventions.org/Data/cf-standard-names/current/build/cf-standard-name-table.html to rename from  # noqa: E501
@@ -22,9 +24,20 @@ PM_CALENDAR_STR = "DatetimeNoLeap"
 # standard calendar for hindcast experiments
 HINDCAST_CALENDAR_STR = "DatetimeProlepticGregorian"
 
+
 # default kwargs when using concat
 # data_vars='minimal' could be added but needs to check that xr.Dataset
-CONCAT_KWARGS = {"coords": "minimal", "compat": "override", "join": "outer"}
+class _ConcatKwargs(TypedDict):
+    coords: Literal["minimal"]
+    compat: Literal["override"]
+    join: Literal["outer"]
+
+
+CONCAT_KWARGS: _ConcatKwargs = {
+    "coords": "minimal",
+    "compat": "override",
+    "join": "outer",
+}
 
 # name for additional dimension in m2m comparison
 M2M_MEMBER_DIM = "forecast_member"

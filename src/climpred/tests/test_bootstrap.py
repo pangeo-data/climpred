@@ -4,6 +4,7 @@ import dask
 import numpy as np
 import pytest
 import xarray as xr
+from dask.utils import format_bytes
 from pytest_lazy_fixtures import lf as lazy_fixture
 from xskillscore.core.resampling import (
     resample_iterations as _resample_iterations,
@@ -449,9 +450,9 @@ def test_chunk_before_resample_iterations_idx(PM_ds_initialized_3d_full):
     ).tos
     ds_chunked_chunksize = ds_chunked.data.nbytes / ds_chunked.data.npartitions
     print(
-        dask.utils.format_bytes(ds_chunked_chunksize * iterations),
+        format_bytes(ds_chunked_chunksize * iterations),
         "<",
-        dask.utils.format_bytes(1.5 * optimal_blocksize),
+        format_bytes(1.5 * optimal_blocksize),
     )
     assert ds_chunked_chunksize * iterations < 1.5 * optimal_blocksize
 

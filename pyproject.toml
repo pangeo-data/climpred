@@ -118,8 +118,6 @@ exclude = [ "asv_bench/", "docs/", "debug_notebooks/" ]
 [tool.ty.rules]
 invalid-assignment = "ignore"
 invalid-argument-type = "ignore"
-missing-argument = "ignore"
-unknown-argument = "ignore"
 [tool.ty.analysis]
 allowed-unresolved-imports = [
   "bias_correction.**",

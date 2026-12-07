@@ -4,6 +4,7 @@ import pytest
 import xarray as xr
 
 from climpred import HindcastEnsemble, PerfectModelEnsemble
+from climpred.utils import get_lead_cftime_shift_args
 
 NLEADS = 5
 NMEMBERS = 3
@@ -132,3 +133,13 @@ def test_daily_leads_real_example(hindcast_S2S_Germany):
         )
     )
     assert skill.to_array().notnull().all()
+
+
+@pytest.mark.filterwarnings("error:'[A-Za-z]+' is deprecated:FutureWarning")
+@pytest.mark.parametrize("units", ["seconds", "minutes", "hours", "days"])
+def test_get_lead_cftime_shift_args_no_deprecated_freq(units):
+    """Lead shifts use current pandas frequency aliases (:issue:`978`)."""
+    init = xr.date_range(START, freq="D", periods=2, use_cftime=True)
+    n, freq = get_lead_cftime_shift_args(units, 1)
+    shifted = init.shift(n, freq)
+    assert (shifted - init == pd.Timedelta(1, units)).all()

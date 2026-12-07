@@ -32,6 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
+- :py:meth:`.HindcastEnsemble.verify` with ``hours``, ``minutes`` or ``seconds`` leads no longer emits a ``FutureWarning`` per lead: ``climpred.utils.get_lead_cftime_shift_args`` uses the pandas frequency aliases ``"h"``, ``"min"`` and ``"s"`` instead of the deprecated ``"H"``, ``"T"`` and ``"S"``. (:issue:`978`) `Aaron Spring`_
 - ``ty`` checks ``invalid-assignment`` again; its 10 diagnostics are fixed without changing results. (:issue:`992`, :pr:`997`) `Aaron Spring`_
 - ``ty`` checks all rules again: ``invalid-argument-type`` is on and its 26 diagnostics are fixed without changing results. (:issue:`992`, :pr:`998`) `Aaron Spring`_
 - ``ty`` checks ``missing-argument`` and ``unknown-argument`` again; ``Comparison.function`` is annotated as ``Callable[..., ...]``. (:issue:`992`, :pr:`993`) `Aaron Spring`_

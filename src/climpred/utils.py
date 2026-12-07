@@ -540,9 +540,9 @@ def get_lead_cftime_shift_args(units, lead):
         "weeks": (lead * 7, "D"),
         "pentads": (lead * 5, "D"),
         "days": (lead, "D"),
-        "hours": (lead, "H"),
-        "minutes": (lead, "T"),
-        "seconds": (lead, "S"),
+        "hours": (lead, "h"),
+        "minutes": (lead, "min"),
+        "seconds": (lead, "s"),
     }
 
     try:

@@ -62,9 +62,8 @@ def test_seasonality_climatology(hindcast_recon_1d_dm):
 
 
 @pytest.mark.parametrize("hindcast", ["hindcast_recon_1d_dm", "hindcast_recon_1d_mm"])
-def test_seasonality_season_climatology(hindcast, request):
+def test_seasonality_season_climatology(hindcast):
     """Test the climatology reference with seasonality="season" for sub-annual inits."""
-    hindcast = request.getfixturevalue(hindcast)
     with climpred.set_options(seasonality="season"):
         skill = hindcast.verify(
             metric="mse",

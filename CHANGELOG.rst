@@ -32,7 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
-- ``reference="climatology"`` works again with ``set_options(seasonality="season")`` for monthly and daily initializations. The season climatology is now sorted before selecting the nearest season, which raised ``ValueError: index must be monotonic increasing or decreasing``. (:issue:`995`) `Aaron Spring`_
+- ``reference="climatology"`` works again with ``set_options(seasonality="season")`` for monthly and daily initializations. The season climatology is now sorted before selecting the nearest season, which raised ``ValueError: index must be monotonic increasing or decreasing``. (:issue:`995`) `alibb007`_
 - Hourly, minutely and secondly leads no longer raise a ``FutureWarning`` for every lead in :py:meth:`.HindcastEnsemble.verify`. ``climpred.utils.get_lead_cftime_shift_args`` now uses the pandas frequency aliases ``"h"``, ``"min"`` and ``"s"`` in place of the deprecated ``"H"``, ``"T"`` and ``"S"``. (:issue:`978`, :pr:`1000`) `Aaron Spring`_
 - ``ty`` checks ``invalid-assignment`` again; its 10 diagnostics are fixed without changing results. (:issue:`992`, :pr:`997`) `Aaron Spring`_
 - ``ty`` checks all rules again: ``invalid-argument-type`` is on and its 26 diagnostics are fixed without changing results. (:issue:`992`, :pr:`998`) `Aaron Spring`_
@@ -1280,6 +1280,7 @@ climpred v0.1 (2018-12-20)
 Collaboration between Riley Brady and Aaron Spring begins.
 
 .. _`Aaron Spring`: https://github.com/aaronspring
+.. _`alibb007`: https://github.com/alibb007
 .. _`Anderson Banihirwe`: https://github.com/andersy005
 .. _`Andrew Huang`: https://github.com/ahuang11
 .. _`Anish Pentyala`: https://github.com/anishpentyala

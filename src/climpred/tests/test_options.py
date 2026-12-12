@@ -61,6 +61,20 @@ def test_seasonality_climatology(hindcast_recon_1d_dm):
     assert not month_seasonality.identical(dayofyear_seasonality)
 
 
+@pytest.mark.parametrize("hindcast", ["hindcast_recon_1d_dm", "hindcast_recon_1d_mm"])
+def test_seasonality_season_climatology(hindcast):
+    """Test the climatology reference with seasonality="season" for sub-annual inits."""
+    with climpred.set_options(seasonality="season"):
+        skill = hindcast.verify(
+            metric="mse",
+            comparison="e2o",
+            dim="init",
+            alignment="maximize",
+            reference="climatology",
+        )
+    assert skill.sel(skill="climatology").to_array().notnull().any()
+
+
 @pytest.mark.parametrize("option_bool", [False, True])
 def test_option_warn_for_failed_PredictionEnsemble_xr_call(
     hindcast_recon_1d_dm, option_bool

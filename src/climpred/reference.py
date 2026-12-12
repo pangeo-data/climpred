@@ -99,6 +99,7 @@ def climatology(
             climatology_day.assign_coords(
                 {seasonality_str: _seasons_to_int(climatology_day[seasonality_str])}
             )
+            .sortby(seasonality_str)  # seasons are grouped alphabetically
             .sel(
                 {
                     seasonality_str: _seasons_to_int(

@@ -1,6 +1,7 @@
 import warnings
 
 import pytest
+from pytest_lazy_fixtures import lf as lazy_fixture
 
 import climpred
 from climpred.options import OPTIONS
@@ -59,6 +60,23 @@ def test_seasonality_climatology(hindcast_recon_1d_dm):
     with climpred.set_options(seasonality="month"):
         month_seasonality = hindcast.verify(**kw).sel(skill="climatology")
     assert not month_seasonality.identical(dayofyear_seasonality)
+
+
+@pytest.mark.parametrize(
+    "hindcast",
+    [lazy_fixture("hindcast_recon_1d_dm"), lazy_fixture("hindcast_recon_1d_mm")],
+)
+def test_seasonality_season_climatology(hindcast):
+    """Test the climatology reference with seasonality="season" for sub-annual inits."""
+    with climpred.set_options(seasonality="season"):
+        skill = hindcast.verify(
+            metric="mse",
+            comparison="e2o",
+            dim="init",
+            alignment="maximize",
+            reference="climatology",
+        )
+    assert skill.sel(skill="climatology").to_array().notnull().any()
 
 
 @pytest.mark.parametrize("option_bool", [False, True])

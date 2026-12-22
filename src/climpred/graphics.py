@@ -378,7 +378,7 @@ def _verif_dates_xr(hindcast, alignment, reference, date2num_units):
     verif_dates_xr = xr.concat(
         [
             xr.DataArray(
-                cftime.date2num(verif_dates[k], date2num_units),
+                cftime.date2num(verif_dates[k].to_numpy(), date2num_units),
                 dims="init",
                 coords={"init": v.rename({"time": "init"}).to_index()},
                 name="valid_time",

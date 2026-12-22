@@ -13,7 +13,7 @@ name: Require linked issue
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 5 * * *"
   workflow_dispatch:
 
 permissions:
@@ -71,7 +71,7 @@ jobs:
                       "that explains which use case of yours needs this change",
                       `([rules](https://github.com/${owner}/${repo}/blob/main/AGENTS.md#rules-for-ai-coding-agents-contributing-upstream)).`,
                       "Please open an issue (or find one), then add `Closes #<issue number>`",
-                      "to this description: the pull request reopens automatically within a few hours.",
+                      "to this description: the pull request reopens automatically within a day.",
                     ].join(" "),
                   });
                 }

@@ -102,7 +102,7 @@ by event:
   requests by authors without write access (bots excepted) that link no issue
   via a closing keyword (`Closes #123`) in the description. Editing the
   description to link one reopens them; a maintainer reopening one adds
-  `issue-check-override` and exempts it for good. It runs every six hours (or
+  `issue-check-override` and exempts it for good. It runs once a day (or
   via `workflow_dispatch`), as GitHub blocks `pull_request_target` by default in
   public repositories.
 - `[skip-ci]` in a commit message skips the test jobs; `[test-upstream]` opts a

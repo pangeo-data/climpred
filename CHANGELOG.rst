@@ -32,6 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
+- :py:meth:`.HindcastEnsemble.verify` and :py:meth:`.PerfectModelEnsemble.verify` no longer drop length-1 dimensions such as ``lead`` or a single grid point. Only a length-1 ``skill`` dimension is squeezed. This also lets ``bootstrap(iterations=1)`` and :py:meth:`.HindcastEnsemble.remove_bias` with a single initialization run. (:issue:`989`) `zinkerme-bit`_
 - ``reference="climatology"`` works again with ``set_options(seasonality="season")`` for monthly and daily initializations. The season climatology is now sorted before selecting the nearest season, which raised ``ValueError: index must be monotonic increasing or decreasing``. (:issue:`995`) `alibb007`_
 - Hourly, minutely and secondly leads no longer raise a ``FutureWarning`` for every lead in :py:meth:`.HindcastEnsemble.verify`. ``climpred.utils.get_lead_cftime_shift_args`` now uses the pandas frequency aliases ``"h"``, ``"min"`` and ``"s"`` in place of the deprecated ``"H"``, ``"T"`` and ``"S"``. (:issue:`978`, :pr:`1000`) `Aaron Spring`_
 - ``ty`` checks ``invalid-assignment`` again; its 10 diagnostics are fixed without changing results. (:issue:`992`, :pr:`997`) `Aaron Spring`_
@@ -1293,3 +1294,4 @@ Collaboration between Riley Brady and Aaron Spring begins.
 .. _`Roman Claudiu`: https://github.com/RClaudiuM
 .. _`Trevor Gamblin`: https://github.com/threexc
 .. _`Trevor James Smith`: https://github.com/Zeitsperre
+.. _`zinkerme-bit`: https://github.com/zinkerme-bit

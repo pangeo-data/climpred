@@ -531,6 +531,20 @@ def test_bootstrap_p_climatology(hindcast_hist_obs_1d, metric):
     assert bskill.sel(skill=reference, results="p").sel(lead=lead)[v] < 0.1
 
 
+def test_bootstrap_one_iteration(hindcast_hist_obs_1d):
+    """``bootstrap(iterations=1)`` keeps the iteration sample through the CI."""
+    result = hindcast_hist_obs_1d.bootstrap(
+        metric="rmse",
+        comparison="e2o",
+        dim="init",
+        alignment="maximize",
+        iterations=1,
+        reference="persistence",
+    )
+    assert "iteration" not in result.dims
+    assert set(result.results.values) >= {"verify skill", "low_ci", "high_ci", "p"}
+
+
 def test_generate_uninitialized(hindcast_hist_obs_1d):
     """Test HindcastEnsemble.generate_uninitialized()"""
     from climpred.stats import rm_poly

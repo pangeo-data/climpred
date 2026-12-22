@@ -373,6 +373,20 @@ def _bootstrap_by_stacking(init_pm, control):
     return fake_uninit
 
 
+def _keep_iteration_and_unique_labels(resampled, iterations, dim):
+    """Restore ``iteration`` and unique labels after a one-iteration resample.
+
+    ``resample_iterations_idx`` drops ``iteration`` when ``iterations == 1`` and
+    writes the sampled labels back onto ``dim``, which can repeat. Bootstrap
+    quantiles over ``iteration``, and member comparisons select by label.
+    """
+    if iterations == 1 and "iteration" not in resampled.dims:
+        resampled = resampled.expand_dims("iteration")
+    if dim in resampled.dims and resampled[dim].to_index().has_duplicates:
+        resampled = resampled.assign_coords({dim: np.arange(resampled.sizes[dim])})
+    return resampled
+
+
 def _get_resample_func(ds):
     """Decide for resample function based on input `ds`.
 
@@ -541,9 +555,11 @@ def resample_skill_exclude_resample_dim_from_dim(
         remaining_dim = []  # dim
         post_dim = dim
     verify_skill = self.verify(dim=remaining_dim, **verify_kwargs_no_dim)
-    resampled_skills = resample_func(verify_skill, iterations, dim=resample_dim).mean(
-        post_dim
-    )
+    resampled_skills = _keep_iteration_and_unique_labels(
+        resample_func(verify_skill, iterations, dim=resample_dim),
+        iterations,
+        resample_dim,
+    ).mean(post_dim)
     resampled_skills.lead.attrs = self.get_initialized().lead.attrs
     return resampled_skills
 
@@ -564,8 +580,10 @@ def resample_skill_resample_before(self, iterations, resample_dim, verify_kwargs
 
     chunking_dims = [d for d in self.get_initialized().dims if d not in CLIMPRED_DIMS]
     copy_self = self.copy()
-    copy_self._datasets["initialized"] = resample_func(
-        self.get_initialized(), iterations, resample_dim
+    copy_self._datasets["initialized"] = _keep_iteration_and_unique_labels(
+        resample_func(self.get_initialized(), iterations, resample_dim),
+        iterations,
+        resample_dim,
     )
     copy_self._datasets["initialized"] = _maybe_auto_chunk(
         copy_self._datasets["initialized"], ["iteration"] + chunking_dims
@@ -600,12 +618,16 @@ def resample_skill_resample_before(self, iterations, resample_dim, verify_kwargs
                 # alternativly .chunk({'member':-1})
                 uninit_initialized = uninit_initialized.compute().chunk()
             # resample uninit always over member and select only initialized.member.size
-            bootstrapped_uninit = resample_func(
-                uninit_initialized,
+            bootstrapped_uninit = _keep_iteration_and_unique_labels(
+                resample_func(
+                    uninit_initialized,
+                    iterations,
+                    "member",
+                    replace=False,
+                    dim_max=self.get_initialized()["member"].size,
+                ),
                 iterations,
                 "member",
-                replace=False,
-                dim_max=self.get_initialized()["member"].size,
             )
             # bootstrapped_uninit["lead"] = self.get_initialized()["lead"]
             # effectively only when _resample_iteration_idx which doesnt use dim_max
@@ -617,8 +639,12 @@ def resample_skill_resample_before(self, iterations, resample_dim, verify_kwargs
             )
             copy_self._datasets["uninitialized"] = bootstrapped_uninit
         else:
-            copy_self._datasets["uninitialized"] = resample_func(
-                copy_self._datasets["uninitialized"], iterations, "member"
+            copy_self._datasets["uninitialized"] = _keep_iteration_and_unique_labels(
+                resample_func(
+                    copy_self._datasets["uninitialized"], iterations, "member"
+                ),
+                iterations,
+                "member",
             )
         if dask.is_dask_collection(copy_self._datasets["uninitialized"]):
             copy_self._datasets["uninitialized"] = copy_self._datasets[
@@ -672,7 +698,11 @@ def _bootstrap_func(
         psig = sig / 100
 
     resample_func = _get_resample_func(ds)
-    bootstraped_ds = resample_func(ds, iterations, dim=resample_dim, replace=False)
+    bootstraped_ds = _keep_iteration_and_unique_labels(
+        resample_func(ds, iterations, dim=resample_dim, replace=False),
+        iterations,
+        resample_dim,
+    )
     bootstraped_results = func(bootstraped_ds, *func_args, **func_kwargs)
     bootstraped_results = rechunk_to_single_chunk_if_more_than_one_chunk_along_dim(
         bootstraped_results, dim="iteration"

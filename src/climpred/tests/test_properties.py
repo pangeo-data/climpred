@@ -270,8 +270,6 @@ def test_verify_invariant_to_layout(he, alignment, reference, metric):
 
     if metric == "me" and reference is None:  # linear: per-init mean == aggregate
         per_init = he.verify(**{**kwargs, "dim": []})
-        if "init" not in per_init.dims:  # a single init gets squeezed, see GH#989
-            per_init = per_init.expand_dims("init")
         per_init = per_init.mean("init")
         extra_coords = set(per_init.coords) - set(expected.coords)
         xr.testing.assert_allclose(per_init.drop_vars(extra_coords), expected)
@@ -291,7 +289,7 @@ def test_reference_skill_per_lead(he, reference):
     for lead in skill.lead.values:
         xr.testing.assert_allclose(
             he.sel(lead=[lead]).verify(reference=reference, **kwargs),
-            skill.sel(lead=lead),
+            skill.sel(lead=[lead]),
         )
     if reference != "persistence":
         return
@@ -457,20 +455,19 @@ def test_perfect_model_comparison_identities(pm):
 @given(
     data=st.data(),
     kind=st.sampled_from(["hindcast", "perfect"]),
-    iterations=st.integers(2, 4),  # iterations=1 crashes, see GH#989
+    iterations=st.integers(1, 4),
     resample_func=st.sampled_from(["resample_iterations", "resample_iterations_idx"]),
     reference=st.sampled_from([None, "persistence"]),
 )
 def test_bootstrap(data, kind, iterations, resample_func, reference):
     """bootstrap() reproduces verify(), orders its CI, bounds p and is seedable."""
     if kind == "hindcast":
-        # a single lead gets squeezed away, see GH#989
-        ensemble = data.draw(hindcasts(min_leads=2), label="hindcast")
+        ensemble = data.draw(hindcasts(), label="hindcast")
         # a lead without inits to verify crashes verify(), see GH#989
         assume(_every_lead_verifies(ensemble, "maximize", reference))
         kwargs = dict(comparison="e2o", dim="init", alignment="maximize")
     else:
-        ensemble = data.draw(perfect_models(min_leads=2), label="perfect model")
+        ensemble = data.draw(perfect_models(), label="perfect model")
         if reference == "persistence":  # crashes for other inits, see GH#994
             assume(_inits_on_period_start(ensemble.get_initialized()))
         kwargs = dict(comparison="m2e", dim=["init", "member"])
@@ -538,8 +535,8 @@ class HindcastEnsembleMachine(hypothesis.stateful.RuleBasedStateMachine):
     @hypothesis.stateful.rule(alignment=ALIGNMENTS)
     def remove_bias(self, alignment):
         """After additive mean bias removal, the mean error is zero."""
-        # a lead with fewer than two inits to verify crashes, see GH#989
-        assume(_every_lead_verifies(self.he, alignment, None, min_inits=2))
+        # a lead with no verifying inits still crashes, see GH#989
+        assume(_every_lead_verifies(self.he, alignment, None, min_inits=1))
         # all forecasts become NaN for other inits, see GH#994
         assume(_inits_on_period_start(self.he.get_initialized()))
         self.he = self.he.remove_bias(

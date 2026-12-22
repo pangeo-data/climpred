@@ -503,6 +503,35 @@ def test_HindcastEnsemble_verify_CESM_3D_keep_coords(hindcast_recon_3d):
         assert c in s.coords
 
 
+def test_verify_keeps_length_one_dimensions(hindcast_hist_obs_1d):
+    """``verify`` keeps a single lead, init, or spatial point."""
+    skill = hindcast_hist_obs_1d.sel(lead=[1]).verify(
+        metric="rmse", comparison="e2o", dim="init", alignment="maximize"
+    )
+    assert "lead" in skill.dims and skill.sizes["lead"] == 1
+
+    one_init = hindcast_hist_obs_1d.isel(init=[0]).verify(
+        metric="rmse", comparison="e2o", dim=[], alignment="maximize"
+    )
+    assert "init" in one_init.dims and one_init.sizes["init"] == 1
+
+    spatial = hindcast_hist_obs_1d.get_initialized().expand_dims(lat=[52.5])
+    obs = hindcast_hist_obs_1d.get_observations().expand_dims(lat=[52.5])
+    he = HindcastEnsemble(spatial).add_observations(obs)
+    kept = he.verify(metric="rmse", comparison="e2o", dim="init", alignment="maximize")
+    assert "lat" in kept.dims and kept.sizes["lat"] == 1
+    # no reference still drops only the length-1 skill dimension
+    assert "skill" not in kept.dims
+
+
+def test_remove_bias_single_init(hindcast_hist_obs_1d):
+    """Bias removal works when the hindcast has one initialization."""
+    corrected = hindcast_hist_obs_1d.isel(init=[0]).remove_bias(
+        alignment="maximize", how="additive_mean", train_test_split="unfair"
+    )
+    assert corrected.get_initialized().sizes["init"] == 1
+
+
 def test_HindcastEnsemble_keeps_lead_units(hindcast_hist_obs_1d):
     """Test that lead units is kept in bootstrap."""
     sig = 95

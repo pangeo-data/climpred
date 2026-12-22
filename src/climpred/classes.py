@@ -1539,7 +1539,12 @@ class PerfectModelEnsemble(PredictionEnsemble):
             result.coords["lead_center"].attrs["units"] = result.coords[
                 "lead"
             ].attrs.get("units", "")
-        return result.squeeze()
+        # Drop only the length-1 skill dimension. squeeze() would also drop a
+        # single lead, init, or spatial point. Without a reference, skill is
+        # not a dimension.
+        if result.sizes.get("skill") == 1:
+            result = result.squeeze("skill")
+        return result
 
     def _compute_uninitialized(
         self,
@@ -2422,7 +2427,11 @@ class HindcastEnsemble(PredictionEnsemble):
 
             # Add dimension/coordinate for different references.
             result = result.assign_coords(skill=["initialized"] + reference)
-            return result.squeeze()
+            # Drop only the length-1 skill dimension. squeeze() would also drop a
+            # single lead, init, or spatial point.
+            if result.sizes.get("skill") == 1:
+                result = result.squeeze("skill")
+            return result
 
         has_dataset(
             self._datasets["observations"], "observational", "verify a forecast"

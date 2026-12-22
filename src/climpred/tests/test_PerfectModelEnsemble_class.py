@@ -477,3 +477,14 @@ def test_PerfectModel_verify_comparison_keyerrors(
             dim=[],
         )
     assert "Specify comparison from" in str(excinfo.value)
+
+
+def test_perfect_model_keeps_single_lead(perfectModelEnsemble_initialized_control):
+    """``verify`` and ``bootstrap(iterations=1)`` keep a single lead."""
+    pm = perfectModelEnsemble_initialized_control.isel(lead=[0])
+    skill = pm.verify(metric="rmse", comparison="m2e", dim=["init", "member"])
+    assert "lead" in skill.dims and skill.sizes["lead"] == 1
+    boot = perfectModelEnsemble_initialized_control.bootstrap(
+        metric="rmse", comparison="m2e", dim=["init", "member"], iterations=1
+    )
+    assert "lead" in boot.dims

@@ -3,17 +3,17 @@ name: Require linked issue
 # Pull requests from authors without write access (bots excepted) must link an
 # issue with a closing keyword (``Closes #123``) in the description, see
 # AGENTS.md and https://github.com/pangeo-data/climpred/discussions/972.
-# Otherwise they are labelled ``needs-issue``, commented on and closed. Editing
-# the description to link an issue reopens them. A maintainer reopening a pull
-# request labels it ``issue-check-override``, which exempts it for good.
-# ``workflow_dispatch`` checks all open pull requests.
+# Otherwise they are labelled ``needs-issue``, commented on and closed. Once the
+# description links an issue, the next run reopens them. A pull request reopened
+# by a maintainer gets labelled ``issue-check-override``, which exempts it for good.
 #
-# No code from the pull request is checked out or run, so ``pull_request_target``
-# is safe here.
+# This runs on a schedule because GitHub blocks ``pull_request_target`` in public
+# repositories by default since 2026-12-02 (every run was a ``startup_failure``),
+# and ``pull_request`` has no write access on pull requests from forks.
 
 on:
-  pull_request_target:
-    types: [opened, edited, reopened]
+  schedule:
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
@@ -22,6 +22,7 @@ permissions:
 
 jobs:
   require-linked-issue:
+    if: github.repository == 'pangeo-data/climpred'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -52,7 +53,16 @@ jobs:
                   owner, repo, issue_number: pr.number, name: "needs-issue",
                 });
               } else if (!linked && pr.state === "open") {
-                if (!flagged) {
+                if (flagged) {
+                  const events = await github.paginate(github.rest.issues.listEvents, {
+                    owner, repo, issue_number: pr.number, per_page: 100,
+                  });
+                  const reopened = events.filter((e) => e.event === "reopened").pop();
+                  if (reopened && reopened.actor?.login !== pr.user.login) {
+                    await label(pr, "issue-check-override");  // a maintainer reopened it
+                    return;
+                  }
+                } else {
                   await label(pr, "needs-issue");
                   await github.rest.issues.createComment({
                     owner, repo, issue_number: pr.number,
@@ -61,7 +71,7 @@ jobs:
                       "that explains which use case of yours needs this change",
                       `([rules](https://github.com/${owner}/${repo}/blob/main/AGENTS.md#rules-for-ai-coding-agents-contributing-upstream)).`,
                       "Please open an issue (or find one), then add `Closes #<issue number>`",
-                      "to this description: the pull request reopens automatically.",
+                      "to this description: the pull request reopens automatically within a few hours.",
                     ].join(" "),
                   });
                 }
@@ -69,17 +79,11 @@ jobs:
               }
             }
 
-            if (context.eventName === "workflow_dispatch") {
-              const prs = await github.paginate(github.rest.pulls.list, {
-                owner, repo, state: "open", per_page: 100,
-              });
-              for (const pr of prs) await check(pr).catch((e) => core.warning(`#${pr.number}: ${e}`));
-              return;
-            }
-
-            const { action, sender, pull_request: pr } = context.payload;
-            if (action === "reopened" && sender.login !== pr.user.login) {
-              await label(pr, "issue-check-override");  // a maintainer reopened it
-            } else if (action !== "edited" || has(pr, "needs-issue")) {
-              await check(pr);
-            }
+            // The issues API also returns pull requests and can filter by label.
+            const list = (params) =>
+              github.paginate(github.rest.issues.listForRepo, { owner, repo, per_page: 100, ...params });
+            const prs = [
+              ...(await list({ state: "open" })),
+              ...(await list({ state: "closed", labels: "needs-issue" })),
+            ].filter((i) => i.pull_request && !i.pull_request.merged_at);
+            for (const pr of prs) await check(pr).catch((e) => core.warning(`#${pr.number}: ${e}`));

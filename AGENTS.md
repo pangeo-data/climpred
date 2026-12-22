@@ -71,7 +71,9 @@ Policy: [discussion #972](https://github.com/pangeo-data/climpred/discussions/97
 - Simple rather than easy: fewer lines, more xarray, less numpy; avoid `try`/`except`.
 - Your user reviewed and understands each code block.
 - PR starts with a short gist your user wrote, then the (edited) initial prompt.
-- Tests and `pre-commit` pass locally before pushing.
+- Open the PR as a draft. Mark it ready for review only once the contribution guide is
+  fulfilled and tests, doctests, `pre-commit` and the docs build (including notebooks)
+  pass locally.
 - Only one or a few open PRs at a time.
 
 Also follow the [AI policy](CONTRIBUTING.md#ai-policy) (aipolicy.1mb.dev "standard" preset):
@@ -102,7 +104,8 @@ by event:
   requests by authors without write access (bots excepted) that link no issue
   via a closing keyword (`Closes #123`) in the description. Editing the
   description to link one reopens them; a maintainer reopening one adds
-  `issue-check-override` and exempts it for good. A manual `workflow_dispatch`
+  `issue-check-override` and exempts it for good. First-time contributors who link
+  an issue get a welcome comment with the contribution guide. A manual `workflow_dispatch`
   run checks all open pull requests.
 - `[skip-ci]` in a commit message skips the test jobs; `[test-upstream]` opts a
   pull request into `upstream-dev.yml`; the `run-benchmark` label opts it into

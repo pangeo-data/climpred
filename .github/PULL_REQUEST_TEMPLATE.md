@@ -1,3 +1,5 @@
+<!-- Open this pull request as a draft first. Mark it "Ready for review" once the contribution guide is fulfilled and all checks below pass locally: https://climpred.readthedocs.io/en/latest/contributing.html -->
+
 # Gist
 
 <!-- 2-3 sentences written by you, not by an AI: what and why. AI-assisted? Read https://github.com/pangeo-data/climpred/discussions/972 -->
@@ -48,7 +50,7 @@ import climpred
 
 -   [ ]  An issue with a use case exists and a maintainer agreed ([AI policy](https://github.com/pangeo-data/climpred/discussions/972)).
 -   [ ]  I reviewed and understand each code block.
--   [ ]  Tests and `pre-commit` pass locally.
+-   [ ]  Tests, doctests, `pre-commit` and the docs build (including notebooks) pass locally.
 -   [ ]  I have added docstrings to all new functions.
 -   [ ]  I have commented my code, particularly in hard-to-understand areas.
 -   [ ]  I have updated the sphinx documentation, if necessary.

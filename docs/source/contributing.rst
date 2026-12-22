@@ -31,8 +31,14 @@ AI coding agents are welcome, but review time is limited
 * You reviewed and understand each code block. You are the first human reviewer.
 * The description starts with a short gist you wrote yourself, followed by
   your (edited) initial prompt.
-* Tests and ``pre-commit`` pass locally before you push. CI minutes are
-  limited.
+* Open the pull request as a draft first. Mark it "Ready for review" only once
+  this guide is fulfilled and all checks pass locally. CI minutes are limited::
+
+    $ pytest -n auto src/climpred/tests
+    $ python -m pytest --doctest-modules src/climpred --ignore src/climpred/tests
+    $ pre-commit run --all-files
+    $ cd docs && make html  # includes the notebooks
+
 * Only one or a few open pull requests at a time.
 
 Pull requests that skip this may be closed without review. Pull requests from

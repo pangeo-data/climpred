@@ -32,6 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
+- The ``require-linked-issue.yml`` comment links the contribution guide and asks to open pull requests as draft first, until all checks pass locally. First-time contributors who link an issue get a short welcome comment with the same request. (:issue:`1008`) `Aaron Spring`_
 - ``reference="climatology"`` works again with ``set_options(seasonality="season")`` for monthly and daily initializations. The season climatology is now sorted before selecting the nearest season, which raised ``ValueError: index must be monotonic increasing or decreasing``. (:issue:`995`) `alibb007`_
 - Hourly, minutely and secondly leads no longer raise a ``FutureWarning`` for every lead in :py:meth:`.HindcastEnsemble.verify`. ``climpred.utils.get_lead_cftime_shift_args`` now uses the pandas frequency aliases ``"h"``, ``"min"`` and ``"s"`` in place of the deprecated ``"H"``, ``"T"`` and ``"S"``. (:issue:`978`, :pr:`1000`) `Aaron Spring`_
 - ``ty`` checks ``invalid-assignment`` again; its 10 diagnostics are fixed without changing results. (:issue:`992`, :pr:`997`) `Aaron Spring`_

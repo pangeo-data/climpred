@@ -6,6 +6,8 @@ name: Require linked issue
 # Otherwise they are labelled ``needs-issue``, commented on and closed. Editing
 # the description to link an issue reopens them. A maintainer reopening a pull
 # request labels it ``issue-check-override``, which exempts it for good.
+# First-time contributors who link an issue get a short welcome comment instead.
+# Both comments link the contribution guide and ask to open a draft first.
 # ``workflow_dispatch`` checks all open pull requests.
 #
 # No code from the pull request is checked out or run, so ``pull_request_target``
@@ -35,6 +37,26 @@ jobs:
             const label = (pr, name) =>
               github.rest.issues.addLabels({ owner, repo, issue_number: pr.number, labels: [name] });
 
+            const comment = (pr, text) =>
+              github.rest.issues.createComment({
+                owner, repo, issue_number: pr.number,
+                body: `Thanks @${pr.user.login}! ${text}\n\n${guide}`,
+              });
+            const docs = "https://climpred.readthedocs.io/en/latest/contributing.html";
+            const guide = [
+              `Please follow the [contribution guide](${docs}) and its [PR checklist](${docs}#ai-contributions).`,
+              "Open pull requests as **draft** first. Click \"Ready for review\" only once the guide is",
+              "fulfilled and these checks pass locally:",
+              "",
+              "```bash",
+              "pytest -n auto src/climpred/tests",
+              "python -m pytest --doctest-modules src/climpred --ignore src/climpred/tests",
+              "pre-commit run --all-files",
+              "cd docs && make html  # includes the notebooks",
+              "```",
+            ].join("\n");
+            const firstTime = ["FIRST_TIME_CONTRIBUTOR", "FIRST_TIMER", "NONE"];
+
             async function check(pr) {
               if (pr.user.type === "Bot" || has(pr, "issue-check-override")) return;
               const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
@@ -54,18 +76,16 @@ jobs:
               } else if (!linked && pr.state === "open") {
                 if (!flagged) {
                   await label(pr, "needs-issue");
-                  await github.rest.issues.createComment({
-                    owner, repo, issue_number: pr.number,
-                    body: [
-                      `Thanks @${pr.user.login}! Every pull request to climpred must link an issue`,
-                      "that explains which use case of yours needs this change",
-                      `([rules](https://github.com/${owner}/${repo}/blob/main/AGENTS.md#rules-for-ai-coding-agents-contributing-upstream)).`,
-                      "Please open an issue (or find one), then add `Closes #<issue number>`",
-                      "to this description: the pull request reopens automatically.",
-                    ].join(" "),
-                  });
+                  await comment(pr, [
+                    "Every pull request to climpred must link an issue",
+                    "that explains which use case of yours needs this change.",
+                    "Please open an issue (or find one), then add `Closes #<issue number>`",
+                    "to this description: the pull request reopens automatically.",
+                  ].join(" "));
                 }
                 await setState(pr, "closed");
+              } else if (context.payload.action === "opened" && firstTime.includes(pr.author_association)) {
+                await comment(pr, "Welcome to climpred, and thanks for linking an issue.");
               }
             }
 

@@ -104,8 +104,6 @@ by event:
   description to link one reopens them; a maintainer reopening one adds
   `issue-check-override` and exempts it for good. A manual `workflow_dispatch`
   run checks all open pull requests.
-  GitHub blocks `pull_request_target` by default in public repositories; an
-  Actions policy (Settings → Actions → Policies) allows it for this workflow only.
 - `[skip-ci]` in a commit message skips the test jobs; `[test-upstream]` opts a
   pull request into `upstream-dev.yml`; the `run-benchmark` label opts it into
   `benchmarks.yml`.

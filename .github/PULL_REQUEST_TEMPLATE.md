@@ -6,6 +6,18 @@ Closes #(issue)
 
 <!-- Required: replace (issue) with the number of the issue that explains your use case. Pull requests without a linked issue are closed automatically. -->
 
+## Example
+
+<!-- Required for user-facing changes: a short, runnable code example that shows what changes for a user and how it helps them. Include the output (or figure) before and after. Write "not user-facing" for CI, tests or refactoring. -->
+
+```python
+import climpred
+
+# Before:
+
+# After:
+```
+
 ## Prompt (if AI-assisted)
 
 <!-- Your initial prompt, edited for readability. -->

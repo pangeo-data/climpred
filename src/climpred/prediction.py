@@ -25,6 +25,7 @@ from .reference import (
     uninitialized,
 )
 from .utils import (
+    _load_into_memory,
     convert_time_index,
     get_comparison_class,
     get_lead_cftime_shift_args,
@@ -108,6 +109,12 @@ def _apply_metric_at_given_lead(
     assert metric is not None
     if metric.normalize or metric.allows_logical:
         metric_kwargs["comparison"] = comparison
+
+    # A lead with no verifying inits leaves a length-0 core dimension. numpy
+    # reductions return NaN; dask's apply_gufunc divides by the chunk length.
+    if any(d in lforecast.dims and lforecast.sizes[d] == 0 for d in dim):
+        lforecast = _load_into_memory(lforecast)
+        lverif = _load_into_memory(lverif)
 
     result = metric.function(lforecast, lverif, dim=dim, **metric_kwargs)
 

@@ -123,3 +123,78 @@ def test_e2o_uninitialized_reference_uses_ensemble_mean():
     np.testing.assert_allclose(
         skill.x.sel(skill="uninitialized").values, expected, rtol=1e-6
     )
+
+
+def _lead_past_observations():
+    """Two yearly leads; lead 5 falls past the end of the observations."""
+    init = xr.date_range("2000", periods=2, freq="YS", use_cftime=True)
+    initialized = xr.DataArray(
+        np.arange(8, dtype=float).reshape(2, 2, 2),
+        dims=["init", "lead", "member"],
+        coords={"init": init, "lead": [1, 5], "member": [0, 1]},
+        name="var",
+    )
+    initialized.lead.attrs["units"] = "years"
+    observations = xr.DataArray(
+        np.arange(2, dtype=float),
+        dims="time",
+        coords={"time": xr.date_range("2001", periods=2, freq="YS", use_cftime=True)},
+        name="var",
+    )
+    return HindcastEnsemble(initialized.to_dataset()).add_observations(
+        observations.to_dataset()
+    )
+
+
+@pytest.mark.parametrize("chunk", [None, {"member": 1}])
+@pytest.mark.parametrize("reference", [None, "persistence"])
+def test_verify_nan_for_lead_without_verifying_inits(chunk, reference):
+    """A lead with no ``init + lead`` in the observations scores NaN, not an error."""
+    he = _lead_past_observations()
+    if chunk is not None:
+        he = he.chunk(chunk)
+
+    def _values(skill):
+        # no reference squeezes the length-1 skill dimension to a coordinate
+        values = skill["var"]
+        if reference is not None:
+            values = values.sel(skill=reference)
+        return values
+
+    maximize = _values(
+        he.verify(
+            metric="mae",
+            comparison="e2o",
+            dim="init",
+            alignment="maximize",
+            reference=reference,
+        ).compute()
+    )
+    assert np.isfinite(maximize.sel(lead=1).item())
+    assert np.isnan(maximize.sel(lead=5).item())
+
+    # same_inits keeps only inits that verify at every lead, so both leads are empty
+    same_inits = _values(
+        he.verify(
+            metric="mae",
+            comparison="e2o",
+            dim="init",
+            alignment="same_inits",
+            reference=reference,
+        ).compute()
+    )
+    assert bool(same_inits.isnull().all())
+
+
+def test_verify_nan_for_empty_lead_with_climatology_reference():
+    """The climatology reference also scores NaN on a lead with no verifying init."""
+    he = _lead_past_observations()
+    skill = he.verify(
+        metric="mae",
+        comparison="e2o",
+        dim="init",
+        alignment="maximize",
+        reference="climatology",
+    )
+    assert np.isfinite(skill["var"].sel(skill="climatology", lead=1).item())
+    assert np.isnan(skill["var"].sel(skill="climatology", lead=5).item())

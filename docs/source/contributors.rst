@@ -30,6 +30,7 @@ All Contributors
 * Kathy Pegion (`github <https://github.com/kpegion/>`__)
 * Trevor James Smith (`github <https://github.com/Zeitsperre/>`__)
 * Ali Barfi Bafghi (`github <https://github.com/alibb007/>`__)
+* zinkerme-bit (`github <https://github.com/zinkerme-bit/>`__)
 
 For a list of all the contributions, see the GitHub `contribution graph`_.
 

@@ -232,6 +232,24 @@ def _every_lead_verifies(he, alignment, reference, min_inits=1):
     return all(len(i) >= min_inits for i in inits.values())
 
 
+def _assume_verifiable(he, alignment, reference=None, per_init=False):
+    """Skip inputs ``verify`` is specified to reject, and the unfixed squeeze.
+
+    ``same_verifs`` with no shared verification window raises ``CoordinateError``.
+    Persistence only uses inits that are themselves in the observations.
+    ``verify(dim=[])`` still squeezes a single remaining init (GH#989); rebuilding
+    a NaN ``valid_time`` then fails.
+    """
+    if reference == "persistence":
+        obs = he.get_observations().time
+        he = he.sel(init=he.get_initialized().init.isin(obs))
+    inits, verifs = _expected_alignment(he, alignment)
+    if alignment == "same_verifs":
+        assume(any(verifs.values()))
+    if per_init and any(len(v) == 0 for v in inits.values()):
+        assume(len(set().union(*inits.values())) != 1)
+
+
 @settings(deadline=None, max_examples=50)
 @given(
     he=hindcasts(),
@@ -241,8 +259,12 @@ def _every_lead_verifies(he, alignment, reference, min_inits=1):
 )
 def test_verify_invariant_to_layout(he, alignment, reference, metric):
     """verify() does not depend on dim order, extra space dims or dask chunks."""
-    # a lead without inits to verify crashes verify(), see GH#989
-    assume(_every_lead_verifies(he, alignment, reference))
+    _assume_verifiable(
+        he,
+        alignment,
+        reference=reference,
+        per_init=metric == "me" and reference is None,
+    )
     if alignment == "same_inits":  # wrong dates for other inits, see GH#994
         assume(_inits_on_period_start(he.get_initialized()))
     kwargs = dict(
@@ -284,8 +306,6 @@ def test_reference_skill_per_lead(he, reference):
 
     Persistence equals its definition: ``obs(init)`` forecasts ``obs(init + lead)``.
     """
-    # a lead without inits to verify crashes verify(), see GH#989
-    assume(_every_lead_verifies(he, "maximize", reference))
     kwargs = dict(metric="me", comparison="e2o", dim="init", alignment="maximize")
     skill = he.verify(reference=reference, **kwargs)
     for lead in skill.lead.values:
@@ -342,11 +362,10 @@ def test_verify_invariant_to_chunks(he, data, alignment, reference, setup):
     Several chunks along a dimension the metric reduces over may instead raise the
     documented error, never a different result.
     """
-    # a lead without inits to verify crashes verify(), see GH#989
-    assume(_every_lead_verifies(he, alignment, reference))
+    metric, comparison, dim = setup
+    _assume_verifiable(he, alignment, reference=reference, per_init=dim == [])
     if alignment == "same_inits":  # wrong dates for other inits, see GH#994
         assume(_inits_on_period_start(he.get_initialized()))
-    metric, comparison, dim = setup
     kwargs = dict(
         metric=metric,
         comparison=comparison,
@@ -385,7 +404,7 @@ def test_verify_invariant_to_chunks(he, data, alignment, reference, setup):
 @given(he=hindcasts(), alignment=ALIGNMENTS)
 def test_verify_per_init_labels(he, alignment):
     """``verify(dim=[])`` labels its results with inits of the hindcast."""
-    assume(_every_lead_verifies(he, alignment, None))  # GH#989
+    _assume_verifiable(he, alignment, per_init=True)
     assume(_inits_on_period_start(he.get_initialized()))  # wrong labels, GH#994
     skill = he.verify(metric="mae", comparison="e2o", dim=[], alignment=alignment)
     assert set(np.atleast_1d(skill.init.values)) <= set(
@@ -466,8 +485,6 @@ def test_bootstrap(data, kind, iterations, resample_func, reference):
     if kind == "hindcast":
         # a single lead gets squeezed away, see GH#989
         ensemble = data.draw(hindcasts(min_leads=2), label="hindcast")
-        # a lead without inits to verify crashes verify(), see GH#989
-        assume(_every_lead_verifies(ensemble, "maximize", reference))
         kwargs = dict(comparison="e2o", dim="init", alignment="maximize")
     else:
         ensemble = data.draw(perfect_models(min_leads=2), label="perfect model")
@@ -493,11 +510,13 @@ def test_bootstrap(data, kind, iterations, resample_func, reference):
         expected.drop_vars("skill", errors="ignore"),
     )
     low, high = result.sel(results="low_ci"), result.sel(results="high_ci")
-    assert bool((low <= high).to_array().all())
+    # a lead with no verifying inits is NaN, and NaN <= NaN is False
+    ordered = (low <= high) | (low.isnull() & high.isnull())
+    assert bool(ordered.to_array().all())
     if "p" in result.results:
         # p compares each reference with the initialized forecast
         p = result.sel(results="p", skill=[reference]).to_array()
-        assert bool(((p >= 0) & (p <= 1)).all())
+        assert bool((p.isnull() | ((p >= 0) & (p <= 1))).all())
 
 
 class HindcastEnsembleMachine(hypothesis.stateful.RuleBasedStateMachine):
@@ -538,8 +557,11 @@ class HindcastEnsembleMachine(hypothesis.stateful.RuleBasedStateMachine):
     @hypothesis.stateful.rule(alignment=ALIGNMENTS)
     def remove_bias(self, alignment):
         """After additive mean bias removal, the mean error is zero."""
-        # a lead with fewer than two inits to verify crashes, see GH#989
-        assume(_every_lead_verifies(self.he, alignment, None, min_inits=2))
+        inits, _ = _expected_alignment(self.he, alignment)
+        verifying = set().union(*inits.values())
+        # one verifying init is squeezed away (GH#989 point 3); none leaves an
+        # empty init that bias removal cannot group
+        assume(len(verifying) > 1)
         # all forecasts become NaN for other inits, see GH#994
         assume(_inits_on_period_start(self.he.get_initialized()))
         self.he = self.he.remove_bias(
@@ -549,6 +571,14 @@ class HindcastEnsembleMachine(hypothesis.stateful.RuleBasedStateMachine):
             metric="me", comparison="e2o", dim="init", alignment=alignment
         )
         if self.complete:  # NaN from an earlier step makes the mean error NaN
+            # a lead with no verifying inits is NaN rather than zero
+            if "lead" in me.dims:
+                mask = xr.DataArray(
+                    [len(inits[lead]) > 0 for lead in me.lead.values],
+                    coords={"lead": me.lead},
+                    dims="lead",
+                )
+                me = me.where(mask, 0)
             xr.testing.assert_allclose(me, xr.zeros_like(me), atol=1e-10)
         self.complete &= alignment == "maximize"
 

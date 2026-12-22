@@ -264,9 +264,8 @@ def test_verify_invariant_to_layout(he, alignment, reference, metric):
         obs.expand_dims(x=2)
     )
     xr.testing.assert_allclose(spatial.verify(**kwargs).isel(x=0, drop=True), expected)
-    if reference != "climatology":  # climatology fails on dask, see GH#989
-        chunked = spatial.chunk({"x": 1}).verify(**kwargs).compute()
-        xr.testing.assert_allclose(chunked.isel(x=0, drop=True), expected)
+    chunked = spatial.chunk({"x": 1}).verify(**kwargs).compute()
+    xr.testing.assert_allclose(chunked.isel(x=0, drop=True), expected)
 
     if metric == "me" and reference is None:  # linear: per-init mean == aggregate
         per_init = he.verify(**{**kwargs, "dim": []})
@@ -325,7 +324,7 @@ def chunks(draw, sizes):
     he=hindcasts(),
     data=st.data(),
     alignment=ALIGNMENTS,
-    reference=st.sampled_from([None, "persistence"]),  # climatology: GH#989
+    reference=REFERENCES,
     setup=st.sampled_from(
         [
             ("mae", "e2o", ["init"]),
@@ -430,9 +429,8 @@ def test_perfect_model_invariant_to_layout(pm, comparison, reference, metric):
         control.expand_dims(x=2)
     )
     xr.testing.assert_allclose(spatial.verify(**kwargs).isel(x=0, drop=True), expected)
-    if reference != "climatology":  # climatology fails on dask, see GH#989
-        chunked = spatial.chunk({"x": 1}).verify(**kwargs).compute()
-        xr.testing.assert_allclose(chunked.isel(x=0, drop=True), expected)
+    chunked = spatial.chunk({"x": 1}).verify(**kwargs).compute()
+    xr.testing.assert_allclose(chunked.isel(x=0, drop=True), expected)
 
 
 @settings(deadline=None, max_examples=50)

@@ -31,6 +31,7 @@ from .utils import (
     get_lead_cftime_shift_args,
     get_metric_class,
     groupby_seasonality,
+    rechunk_to_single_chunk_if_more_than_one_chunk_along_dim,
     seasonality_labels,
     shift_cftime_index,
 )
@@ -119,6 +120,11 @@ def climatology(
         lforecast = convert_time_index(lforecast, "time")
     if isinstance(lverif["time"].to_index(), pd.DatetimeIndex):
         lverif = convert_time_index(lverif, "time")
+    # .sel(method="nearest") can split time into one chunk per index even when
+    # time was a single chunk. The metric reduces time and rejects that.
+    lforecast = rechunk_to_single_chunk_if_more_than_one_chunk_along_dim(
+        lforecast, "time"
+    )
     return lforecast, lverif
 
 
@@ -268,6 +274,12 @@ def compute_climatology(
 
     climatology_day_forecast, dim = _adapt_member_for_reference_forecast(
         climatology_day_forecast, verif, metric, comparison, dim
+    )
+    # Same nearest-sel chunk split as ``climatology`` above. Hindcasts rename
+    # the selected dimension to ``time``; perfect-model keeps ``init``.
+    core_dim = "time" if "time" in climatology_day_forecast.dims else "init"
+    climatology_day_forecast = rechunk_to_single_chunk_if_more_than_one_chunk_along_dim(
+        climatology_day_forecast, core_dim
     )
 
     clim_skill = metric.function(

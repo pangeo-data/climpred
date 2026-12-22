@@ -1,8 +1,10 @@
+from typing import Any
+
 import numpy as np
 import pytest
 import xarray as xr
 
-from climpred import HindcastEnsemble, set_options
+from climpred import HindcastEnsemble, PerfectModelEnsemble, set_options
 
 
 @pytest.mark.parametrize("seasonality", ["month", "season", "dayofyear", "weekofyear"])
@@ -123,3 +125,66 @@ def test_e2o_uninitialized_reference_uses_ensemble_mean():
     np.testing.assert_allclose(
         skill.x.sel(skill="uninitialized").values, expected, rtol=1e-6
     )
+
+
+def test_climatology_reference_dask_chunked_in_space():
+    """``reference="climatology"`` matches numpy when only a spatial dim is chunked.
+
+    Nearest-neighbor selection splits hindcast ``time`` and perfect-model ``init``.
+    """
+    init = xr.date_range("2000-01", periods=5, freq="MS", use_cftime=True)
+    initialized = xr.DataArray(
+        np.arange(5 * 2 * 2 * 2, dtype=float).reshape(5, 2, 2, 2),
+        dims=["init", "lead", "member", "x"],
+        coords={"init": init, "lead": [1, 3], "member": [0, 1]},
+        name="var",
+    )
+    initialized.lead.attrs["units"] = "months"
+    observations = xr.DataArray(
+        np.arange(8 * 2, dtype=float).reshape(8, 2),
+        dims=["time", "x"],
+        coords={
+            "time": xr.date_range("2000-01", periods=8, freq="MS", use_cftime=True)
+        },
+        name="var",
+    )
+    he = HindcastEnsemble(initialized.to_dataset()).add_observations(
+        observations.to_dataset()
+    )
+    kwargs = dict(
+        metric="mae",
+        comparison="e2o",
+        dim="init",
+        alignment="maximize",
+        reference="climatology",
+    )
+    expected = he.verify(**kwargs)
+    actual = he.chunk({"x": 1}).verify(**kwargs).compute()
+    xr.testing.assert_allclose(actual, expected)
+
+    pm_init = xr.DataArray(
+        np.arange(4 * 2 * 3 * 2, dtype=float).reshape(4, 2, 3, 2),
+        dims=["init", "lead", "member", "x"],
+        coords={
+            "init": xr.date_range("3000-01", periods=4, freq="MS", use_cftime=True),
+            "lead": [1, 2],
+            "member": [0, 1, 2],
+        },
+        name="var",
+    )
+    pm_init.lead.attrs["units"] = "months"
+    control = xr.DataArray(
+        np.arange(16 * 2, dtype=float).reshape(16, 2),
+        dims=["time", "x"],
+        coords={
+            "time": xr.date_range("3000-01", periods=16, freq="MS", use_cftime=True)
+        },
+        name="var",
+    )
+    pm = PerfectModelEnsemble(pm_init.to_dataset()).add_control(control.to_dataset())
+    pm_kwargs: dict[str, Any] = dict(
+        metric="mae", comparison="m2e", dim=["init", "member"], reference="climatology"
+    )
+    pm_expected = pm.verify(**pm_kwargs)
+    pm_actual = pm.chunk({"x": 1}).verify(**pm_kwargs).compute()
+    xr.testing.assert_allclose(pm_actual, pm_expected)

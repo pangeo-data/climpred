@@ -801,21 +801,14 @@ def my_shift(dim, other_dim="lead", operator="add"):
 
         anchor_check = month_anchor_check(dim)  # returns None, ce or cs
         if anchor_check is not None:
-            other_dim_freq_string = other_dim_unit[0].upper()  # A for years, D for days
+            other_dim_freq_string = other_dim_unit[0].upper()  # Y, S or M
             # go down to monthly freq
             if other_dim_freq_string == "Y":
                 other_dim_freq_string = "12M"
             elif other_dim_freq_string == "S":
                 other_dim_freq_string = "3M"
             anchor = anchor_check[-1].upper()  # S/E for start/end of month
-            if anchor == "E":
-                anchor = ""
             other_dim_freq = f"{other_dim_freq_string}{anchor}"
-            if other_dim_freq_string in ["A", "Q"]:  # add month info again
-                dim_freq = xr.infer_freq(dim)
-                if dim_freq:
-                    if "-" in dim_freq:
-                        other_dim_freq = other_dim_freq + "-" + dim_freq.split("-")[-1]
         else:
             raise ValueError(
                 f"could not shift dim={dim} in calendar={dim_calendar} by "

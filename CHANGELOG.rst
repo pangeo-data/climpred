@@ -32,6 +32,7 @@ New Features
 
 Internals/Minor Fixes
 ---------------------
+- Monthly, seasonal and yearly leads work with xarray main, which removed the deprecated ``"M"`` frequency alias. ``climpred.utils.my_shift`` now shifts month-end initializations with ``"ME"``, ``"3ME"`` and ``"12ME"``. ``test_warn_if_chunked_along_init_member_time`` uses ``mse``, because xskillscore main reduces unweighted ``rmse`` across dask chunks, and the warning for data chunked along ``init``, ``member`` or ``time`` now says that most metrics fail, no longer all. (:issue:`1003`) `Aaron Spring`_
 - The ``require-linked-issue.yml`` comment links the contribution guide and asks to open pull requests as draft first, until all checks pass locally. First-time contributors who link an issue get a short welcome comment with the same request. (:issue:`1008`) `Aaron Spring`_
 - ``ty check`` passes with cftime 1.6.7, whose stricter type stubs reject a pandas ``Index`` in ``cftime.date2num``. ``plot_alignment`` now passes a numpy array; results are unchanged. `Aaron Spring`_
 - ``reference="climatology"`` works again with ``set_options(seasonality="season")`` for monthly and daily initializations. The season climatology is now sorted before selecting the nearest season, which raised ``ValueError: index must be monotonic increasing or decreasing``. (:issue:`995`) `alibb007`_

@@ -997,8 +997,8 @@ class PredictionEnsemble:
                 suggest_one_chunk_time_to_init.append("init")
             msg = (
                 f"{name} is chunked along dimensions {suggest_one_chunk} with more "
-                f"than one chunk. `{name}.chunks={self.chunks}`.\nYou cannot call "
-                f"`{name}.verify` or `{name}.bootstrap` in combination with any of "
+                f"than one chunk. `{name}.chunks={self.chunks}`.\nMost metrics fail "
+                f"in `{name}.verify` or `{name}.bootstrap` in combination with any of "
                 f" {suggest_one_chunk_time_to_init} passed as `dim`. In order to do "
                 f"so, please rechunk {suggest_one_chunk} with `{name}.chunk("
                 "{{dim:-1}}).verify(dim=dim).`\nIf you do not want to use dimensions "

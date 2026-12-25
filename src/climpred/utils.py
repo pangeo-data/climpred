@@ -808,8 +808,6 @@ def my_shift(dim, other_dim="lead", operator="add"):
             elif other_dim_freq_string == "S":
                 other_dim_freq_string = "3M"
             anchor = anchor_check[-1].upper()  # S/E for start/end of month
-            if anchor == "E":
-                anchor = ""
             other_dim_freq = f"{other_dim_freq_string}{anchor}"
             if other_dim_freq_string in ["A", "Q"]:  # add month info again
                 dim_freq = xr.infer_freq(dim)

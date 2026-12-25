@@ -464,7 +464,7 @@ def test_warn_if_chunked_along_init_member_time(
             ValueError, match="pass ``allow_rechunk=True`` in ``dask_gufunc_kwargs``"
         ):
             he_chunked.verify(
-                metric="rmse", dim="init", comparison="e2o", alignment="same_inits"
+                metric="mse", dim="init", comparison="e2o", alignment="same_inits"
             )
 
     with pytest.warns(UserWarning, match="is chunked along dimensions"):
@@ -475,7 +475,7 @@ def test_warn_if_chunked_along_init_member_time(
             ValueError, match="pass ``allow_rechunk=True`` in ``dask_gufunc_kwargs``"
         ):
             he_chunked.verify(
-                metric="rmse", dim="init", comparison="e2o", alignment="same_inits"
+                metric="mse", dim="init", comparison="e2o", alignment="same_inits"
             )
 
     pm = perfectModelEnsemble_initialized_control

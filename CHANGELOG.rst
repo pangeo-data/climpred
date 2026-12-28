@@ -26,7 +26,7 @@ Breaking changes
 
 Bug Fixes
 ---------
-- :py:meth:`.HindcastEnsemble.remove_seasonality` no longer returns the data unchanged with a ``ValueError`` warning. (:issue:`941`, :pr:`NNN`) `Anish Pentyala`_
+- :py:meth:`.HindcastEnsemble.remove_seasonality` no longer returns the data unchanged with a ``ValueError`` warning. (:issue:`941`, :pr:`1012`) `Anish Pentyala`_
 
 New Features
 ------------

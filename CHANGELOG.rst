@@ -24,6 +24,10 @@ Breaking changes
 - :py:meth:`.HindcastEnsemble.verify` and :py:meth:`.HindcastEnsemble.bootstrap` with ``comparison="e2o"`` and ``reference="uninitialized"`` now score the uninitialized ensemble mean, consistent with the initialized ensemble mean, instead of averaging single-member skill. Uninitialized skill and ``bootstrap`` p-values change. (:issue:`969`, :pr:`970`) `klemmeri`_
 - Removed the relative entropy module ``climpred.relative_entropy`` (``compute_relative_entropy``, ``bootstrap_relative_entropy``), ``climpred.graphics.plot_relative_entropy`` and the ``relative-entropy`` optional dependency group (``eofs``). (:issue:`975`) `Aaron Spring`_
 
+Bug Fixes
+---------
+- :py:meth:`.HindcastEnsemble.remove_seasonality` no longer returns the data unchanged with a ``ValueError`` warning. (:issue:`941`, :pr:`NNN`) `Anish Pentyala`_
+
 New Features
 ------------
 - Documentation is now machine-readable for AI agents and LLM tools. The `sphinx-llm <https://github.com/NVIDIA/sphinx-llm>`_ extension auto-generates ``llms.txt``, ``llms-full.txt`` and a markdown version of every page (`llms.txt standard <https://llmstxt.org>`_) during the docs build, published at e.g. https://climpred.readthedocs.io/en/latest/llms.txt. Documentation breadcrumbs were added to ``climpred/__init__.py`` pointing humans and agents to the docs, ``llms.txt``, ``AGENTS.md`` and the agent skill. `Aaron Spring`_

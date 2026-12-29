@@ -1,4 +1,5 @@
 import dask
+import numpy as np
 import pytest
 import xarray as xr
 
@@ -385,6 +386,24 @@ def test_HindcastEnsemble_remove_seasonality(
     skill_no_seasonality = no_seasonality.verify(**kw)
     skill_seasonality = hindcast_offset.verify(**kw)
     assert (skill_seasonality >= skill_no_seasonality)[v].all()
+
+
+def test_HindcastEnsemble_remove_seasonality_repeating_cycle():
+    """A purely seasonal signal has zero anomalies in all datasets."""
+    time = xr.date_range("2001-01-01", periods=24, freq="MS", use_cftime=True)
+    cycle = np.tile(np.arange(1.0, 13.0), 2)
+    initialized = xr.Dataset(
+        {"v": (("init", "lead", "member"), cycle[:, None, None])},
+        coords={"init": time, "lead": [0], "member": [0]},
+    )
+    initialized.lead.attrs["units"] = "months"
+    observations = xr.Dataset({"v": ("time", cycle)}, coords={"time": time})
+    hindcast = HindcastEnsemble(initialized).add_observations(observations)
+
+    anomalies = hindcast.remove_seasonality(seasonality="month")
+
+    np.testing.assert_allclose(anomalies.get_initialized()["v"], 0)
+    np.testing.assert_allclose(anomalies.get_observations()["v"], 0)
 
 
 def test_HindcastEnsemble_verify_groupby(

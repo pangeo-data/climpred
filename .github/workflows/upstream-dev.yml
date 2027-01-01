@@ -91,7 +91,7 @@ jobs:
         with:
           path: ${{ steps.tutorial-cache.outputs.dir }}
           key: climpred-data-${{ runner.os }}-${{ hashFiles('src/climpred/tutorial.py') }}
-      - name: Download missing tutorial datasets  # pytest-xdist fails otherwise
+      - name: Download missing tutorial datasets
         run: |
           python -c "import climpred; climpred.tutorial._cache_all()"
       - name: Run Tests

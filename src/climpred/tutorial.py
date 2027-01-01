@@ -149,6 +149,8 @@ def load_dataset(
         registry={md5name: None},
         retry_if_failed=5,
     )
+    if not (repository.abspath / fullname).exists():  # refresh md5 with the data
+        (repository.abspath / md5name).unlink(missing_ok=True)
     downloader = pooch.HTTPDownloader(proxies=proxy_dict)
     md5 = Path(repository.fetch(md5name, downloader=downloader)).read_text().strip()
     repository.registry[fullname] = f"md5:{md5}"

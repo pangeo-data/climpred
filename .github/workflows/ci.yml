@@ -285,6 +285,9 @@ jobs:
         with:
           path: ${{ steps.tutorial-cache.outputs.dir }}
           key: climpred-data-${{ runner.os }}-${{ hashFiles('src/climpred/tutorial.py') }}
+      - name: Download missing tutorial datasets
+        run: |
+          python -c "import climpred; climpred.tutorial._cache_all()"
       - name: Run doctests
         run: |
           python -m pytest --doctest-modules src/climpred --ignore src/climpred/tests
@@ -327,6 +330,9 @@ jobs:
         with:
           path: ${{ steps.tutorial-cache.outputs.dir }}
           key: climpred-data-${{ runner.os }}-${{ hashFiles('src/climpred/tutorial.py') }}
+      - name: Download missing tutorial datasets
+        run: |
+          python -c "import climpred; climpred.tutorial._cache_all()"
       - name: Test notebooks in docs
         run: |
           pushd docs

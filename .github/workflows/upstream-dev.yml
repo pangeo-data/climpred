@@ -82,6 +82,18 @@ jobs:
       - name: import climpred
         run: |
           python -c 'import climpred; climpred.show_versions()'
+      - name: Locate tutorial data cache
+        id: tutorial-cache
+        run: |
+          python -c "from pooch import os_cache; print('dir=' + str(os_cache('climpred-data')))" >> "$GITHUB_OUTPUT"
+      - name: Restore tutorial datasets
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ steps.tutorial-cache.outputs.dir }}
+          key: climpred-data-${{ runner.os }}-${{ hashFiles('src/climpred/tutorial.py') }}
+      - name: Download missing tutorial datasets
+        run: |
+          python -c "import climpred; climpred.tutorial._cache_all()"
       - name: Run Tests
         if: success()
         id: status

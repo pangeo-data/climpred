@@ -1,18 +1,13 @@
 """Implement climpred.tutorial.load_dataset to load analysis ready datasets."""
 
-import hashlib
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Dict, Optional, Union
-from urllib.request import urlretrieve as _urlretrieve
 
+import pooch
 import xarray as xr
-from pooch import os_cache
 from xarray.backends.api import open_dataset as _open_dataset
 
-_default_cache_dir = os_cache("climpred-data")
+_default_cache_dir = pooch.os_cache("climpred-data")
 
 aliases = [
     "MPI-control-1D",
@@ -88,13 +83,6 @@ FILE_ALIAS_DICT = dict(zip(aliases, true_file_names))
 FILE_DESCRIPTIONS = dict(zip(aliases, file_descriptions))
 
 
-def _file_md5_checksum(fname):
-    hash_md5 = hashlib.md5()
-    with open(fname, "rb") as f:
-        hash_md5.update(f.read())
-    return hash_md5.hexdigest()
-
-
 def _get_datasets():
     """Print out available datasets for the user to load if no args are given."""
     for key in FILE_DESCRIPTIONS.keys():
@@ -103,34 +91,8 @@ def _get_datasets():
 
 def _cache_all():
     """Cache all datasets for pytest -n auto with pytest-xdist."""
-    max_retries = 3
     for d in aliases:
-        for attempt in range(max_retries):
-            try:
-                load_dataset(d)
-                break
-            except (urllib.error.HTTPError, urllib.error.URLError) as e:
-                if attempt < max_retries - 1:
-                    wait_time = 2**attempt
-                    print(f"Failed to cache {d}: {e}. Retrying in {wait_time}s...")
-                    time.sleep(wait_time)
-                else:
-                    print(f"Failed to cache {d} after {max_retries} attempts: {e}")
-
-
-def _initialize_proxy(proxy_dict):
-    """Open a proxy for firewalled servers so that the downloads can go through.
-
-    Args:
-        proxy_dict (dictionary): Keys are either 'http' or 'https' and
-            values are the proxy server.
-
-    Ref: https://stackoverflow.com/questions/22967084/
-         urllib-request-urlretrieve-with-proxy
-    """
-    proxy = urllib.request.ProxyHandler(proxy_dict)
-    opener = urllib.request.build_opener(proxy)
-    urllib.request.install_opener(opener)
+        load_dataset(d)
 
 
 def load_dataset(
@@ -164,14 +126,10 @@ def load_dataset(
 
     Examples:
         >>> from climpred.tutorial import load_dataset
-        >>> proxy_dict = {"http": "127.0.0.1"}
-        >>> ds = load_dataset("FOSI-SST", cache=False, proxy_dict=proxy_dict)
+        >>> ds = load_dataset("FOSI-SST")
     """
     if name is None:
         return _get_datasets()
-
-    if proxy_dict is not None:
-        _initialize_proxy(proxy_dict)
 
     # https://stackoverflow.com/questions/541390/extracting-extension-from-
     # filename-in-python
@@ -183,40 +141,20 @@ def load_dataset(
     # use aliases
     if name in FILE_ALIAS_DICT.keys():
         name = FILE_ALIAS_DICT[name]
-    longdir = Path(cache_dir).expanduser()
     fullname = name + ext
-    localfile = Path(longdir, fullname)
     md5name = name + ".md5"
-    md5file = Path(longdir, md5name)
-
-    if not Path(localfile).exists():
-        # This will always leave this directory on disk.
-        # May want to add an option to remove it.
-        if not Path(longdir).is_dir():
-            Path(longdir).mkdir(parents=True, exist_ok=True)
-
-        if extension is not None:
-            url = "/".join((github_url, "raw", branch, extension, fullname))
-            _urlretrieve(url, localfile)
-            url = "/".join((github_url, "raw", branch, extension, md5name))
-            _urlretrieve(url, md5file)
-        else:
-            url = "/".join((github_url, "raw", branch, fullname))
-            _urlretrieve(url, localfile)
-            url = "/".join((github_url, "raw", branch, md5name))
-            _urlretrieve(url, md5file)
-
-        localmd5 = _file_md5_checksum(localfile)
-        with open(md5file, "r") as f:
-            remotemd5 = f.read()
-        if localmd5 != remotemd5:
-            Path(localfile).unlink(missing_ok=True)
-            msg = """
-            Try downloading the file again. There was a confliction between
-            your local .md5 file compared to the one in the remote repository,
-            so the local copy has been removed to resolve the issue.
-            """
-            raise IOError(msg)
+    repository = pooch.create(
+        path=Path(cache_dir).expanduser(),
+        base_url="/".join(filter(None, (github_url, "raw", branch, extension))),
+        registry={md5name: None},
+        retry_if_failed=5,
+    )
+    if not (repository.abspath / fullname).exists():  # refresh md5 with the data
+        (repository.abspath / md5name).unlink(missing_ok=True)
+    downloader = pooch.HTTPDownloader(proxies=proxy_dict)
+    md5 = Path(repository.fetch(md5name, downloader=downloader)).read_text().strip()
+    repository.registry[fullname] = f"md5:{md5}"
+    localfile = repository.fetch(fullname, downloader=downloader)
 
     kws.update({"decode_timedelta": True})
 
